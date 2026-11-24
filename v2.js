@@ -181,15 +181,9 @@ async function drawCover(ctx, b) {
   const sub = clean(b.sub || (b.open_total != null ? `지금 열려 있는 ${Number(b.open_total).toLocaleString('en-US')}건에서 골랐어요` : ''));
   if (sub) { setFont(ctx, 500, 40); text(ctx, ellipsize(ctx, sub, CW), PX, top1 + LH * 2 + 38, normalLH(40), 500, 40, C.sub); }
 
-  // 로고는 한 줄에 5개까지. 넘으면 줄을 늘리고 줄마다 고르게 나눈다(6곳 3+3, 7곳 4+3, 15곳 5+5+5).
-  // 맨 아래 줄은 늘 같은 자리(1110)에 두고 위로 쌓는다.
-  const logos = (Array.isArray(b.logos) ? b.logos : []).slice(0, 15);
+  const logos = (Array.isArray(b.logos) ? b.logos : []).slice(0, 5);
   const imgs = await Promise.all(logos.map((l) => fetchLogo(l && (l.url || l.logo))));
-  const rows = Math.max(1, Math.ceil(logos.length / 5)), per = Math.ceil(logos.length / rows);
-  logos.forEach((l, i) => {
-    const r = Math.floor(i / per), c = i % per;
-    drawTile(ctx, PX + c * 184, 1110 - (rows - 1 - r) * 100, imgs[i], l && l.name, false);
-  });
+  logos.forEach((l, i) => drawTile(ctx, PX + i * 184, 1110, imgs[i], l && l.name, false));
   text(ctx, clean(b.brand || '헤이코리안 구인구직'), PX, 1230, normalLH(30), 600, 30, C.gray);
 }
 
@@ -336,6 +330,176 @@ function drawList(ctx, b) {
     ctx.fillText(tag + ' 기준', W - PX, baseline(footTop, normalLH(30), 30)); ctx.textAlign = 'left'; }
 }
 
+// ── 정보 컨텐츠 ──
+// 취업·비자·노동 정책 소식. 커버는 검정, 내지는 흰 바탕, 마지막 장은 출처와 기준일.
+const DARK = '#191F28', DARK_SUB = '#B0B8C1', DARK_GRAY = '#6B7684';
+const INFO_ACCENT = '#3182F6';
+function drawInfoCover(ctx, b) {
+  ctx.fillStyle = DARK; ctx.fillRect(0, 0, W, H);
+  // 날짜는 작게. 독자에게 필요한 건 제목이다.
+  const label = ['정보', clean(b.date)].filter(Boolean).join(' · ');
+  text(ctx, label, PX, PT + (84 - normalLH(30)) / 2, normalLH(30), 600, 30, DARK_GRAY);
+  const LH = 150, top1 = 470;
+  const eyebrow = clean(b.eyebrow);
+  if (eyebrow) { setFont(ctx, 700, 48, -0.03); text(ctx, ellipsize(ctx, eyebrow, CW), PX, top1 - 92, 64, 700, 48, INFO_ACCENT, -0.03); }
+  [clean(b.title1), clean(b.title2)].filter(Boolean).forEach((t, i) => {
+    const s1 = fitSize(ctx, t, 700, 128, 84, -0.045, CW);
+    text(ctx, t, PX, top1 + i * LH, LH, 700, s1, C.white, -0.045);
+  });
+  const sub = clean(b.sub);
+  if (sub) {
+    setFont(ctx, 500, 40);
+    wrap(ctx, sub, CW, 2).forEach((l, i) => text(ctx, l, PX, top1 + LH * 2 + 44 + i * 58, 58, 500, 40, DARK_SUB));
+  }
+  const tag = [clean(b.kind), clean(b.status)].filter(Boolean).join(' · ');
+  if (tag) {
+    setFont(ctx, 600, 30);
+    const tw = ctx.measureText(tag).width + 44, ty = 1110;
+    rrect(ctx, PX, ty, tw, 60, 30); ctx.strokeStyle = DARK_GRAY; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, tag, PX + 22, ty + (60 - normalLH(30)) / 2, normalLH(30), 600, 30, DARK_SUB);
+  }
+  text(ctx, clean(b.brand || '헤이코리안 구인구직'), PX, 1230, normalLH(30), 600, 30, DARK_GRAY);
+}
+function planInfoPage(ctx, b, size) {
+  const ops = []; let y = PT + 84 + 40;
+  const add = (h, fn) => { ops.push({ y, fn }); y += h; };
+  const head = clean(b.head);
+  setFont(ctx, 700, 68, -0.035);
+  const hl = wrap(ctx, head, CW, 3);
+  add(hl.length * 84, (yy) => hl.forEach((l, i) => text(ctx, l, PX, yy + i * 84, 84, 700, 68, C.ink, -0.035)));
+  y += 44; add(1, (yy) => { ctx.fillStyle = C.line; ctx.fillRect(PX, yy, CW, 1); }); y += 44;
+  const LH = Math.round(size * 1.55);
+  arr(b.body).slice(0, 4).forEach((para) => {
+    setFont(ctx, 500, size);
+    const lines = wrap(ctx, para, CW - 30, 4);
+    add(lines.length * LH + 26, (yy) => {
+      ctx.fillStyle = INFO_ACCENT; ctx.beginPath(); ctx.arc(PX + 4.5, yy + 0.62 * size + 4.5, 4.5, 0, Math.PI * 2); ctx.fill();
+      lines.forEach((l, i) => text(ctx, l, PX + 30, yy + i * LH, LH, 500, size, C.sub));
+    });
+  });
+  return { ops, end: y };
+}
+// 금액 비교 장: 제목에 결론, 아래는 "대상 → 금액" 두 열. 금액이 가장 크다.
+// rows: [{ group?, label, sub?, value, delta? }], note: { tag, text } (미확정 안 등), lead: 단위·기준 한 줄
+const TBL = { valueW: 250, gap: 32 };
+function planTablePage(ctx, b, scale) {
+  const ops = []; let y = PT + 84 + 36;
+  const add = (h, fn) => { ops.push({ y, fn }); y += h; };
+  const hs = Math.round(64 * scale), hLH = Math.round(hs * 1.25);
+  setFont(ctx, 700, hs, -0.035);
+  const hl = wrap(ctx, clean(b.head), CW, 2);
+  add(hl.length * hLH, (yy) => hl.forEach((l, i) => text(ctx, l, PX, yy + i * hLH, hLH, 700, hs, C.ink, -0.035)));
+  const lead = clean(b.lead);
+  if (lead) { y += 18; add(normalLH(32), (yy) => text(ctx, lead, PX, yy, normalLH(32), 500, 32, C.gray)); }
+  y += Math.round(36 * scale);
+  const labW = CW - TBL.valueW - TBL.gap;
+  const ls = Math.round(37 * scale), lLH = Math.round(ls * 1.3), vs = Math.round(64 * scale), ss = Math.round(28 * scale);
+  let lastGroup = null;
+  (Array.isArray(b.rows) ? b.rows : []).forEach((r, idx) => {
+    const g = clean(r.group);
+    if (g && g !== lastGroup) {
+      if (lastGroup !== null) y += Math.round(18 * scale);
+      add(normalLH(30) + 14, (yy) => text(ctx, g, PX, yy, normalLH(30), 700, 30, INFO_ACCENT));
+      lastGroup = g;
+    }
+    setFont(ctx, 600, ls, -0.02);
+    const ll = wrap(ctx, clean(r.label), labW, 2);
+    const sub = clean(r.sub);
+    const leftH = ll.length * lLH + (sub ? normalLH(ss) + 6 : 0);
+    const delta = clean(r.delta);
+    const rightH = Math.round(vs * 1.15) + (delta ? normalLH(28) + 4 : 0);
+    const rowH = Math.max(leftH, rightH);
+    const pad = Math.round(22 * scale);
+    add(rowH + pad * 2 + 1, (yy) => {
+      ctx.fillStyle = C.line; ctx.fillRect(PX, yy, CW, 1);
+      const top = yy + 1 + pad;
+      ll.forEach((l, i) => text(ctx, l, PX, top + i * lLH, lLH, 600, ls, C.ink, -0.02));
+      if (sub) text(ctx, sub, PX, top + ll.length * lLH + 6, normalLH(ss), 500, ss, C.gray);
+      setFont(ctx, 700, vs, -0.03); ctx.fillStyle = C.ink; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(clean(r.value), W - PX, baseline(top, Math.round(vs * 1.15), vs));
+      if (delta) { setFont(ctx, 700, 28); ctx.fillStyle = /^\+/.test(delta) ? INFO_ACCENT : C.gray;
+        ctx.fillText(delta, W - PX, baseline(top + Math.round(vs * 1.15) + 4, normalLH(28), 28)); }
+      ctx.textAlign = 'left';
+    });
+  });
+  add(1, (yy) => { ctx.fillStyle = C.line; ctx.fillRect(PX, yy, CW, 1); });
+  const note = b.note && (clean(b.note.text) || clean(b.note.tag)) ? b.note : null;
+  if (note) {
+    y += Math.round(36 * scale);
+    setFont(ctx, 500, 32);
+    const nl = wrap(ctx, clean(note.text), CW - 64, 3);
+    const tagH = clean(note.tag) ? normalLH(28) + 12 : 0;
+    const boxH = 32 * 2 + tagH + nl.length * 48;
+    add(boxH, (yy) => {
+      rrect(ctx, PX, yy, CW, boxH, 24); ctx.fillStyle = '#F2F4F6'; ctx.fill();
+      let ty = yy + 32;
+      if (tagH) { text(ctx, clean(note.tag), PX + 32, ty, normalLH(28), 700, 28, C.sub); ty += tagH; }
+      nl.forEach((l, i) => text(ctx, l, PX + 32, ty + i * 48, 48, 500, 32, C.sub));
+    });
+  }
+  return { ops, end: y };
+}
+function drawInfoFooter(ctx, b) {
+  const footTop = H - PB - normalLH(30);
+  const fn = clean(b.foot_note);
+  if (fn) { setFont(ctx, 500, 26); text(ctx, ellipsize(ctx, fn, CW), PX, footTop - 46, normalLH(26), 500, 26, C.gray); }
+  const src = clean(b.source);
+  if (src) { setFont(ctx, 600, 26); text(ctx, ellipsize(ctx, '출처 ' + src, CW - 200), PX, footTop, normalLH(30), 600, 26, C.gray); }
+  const tag = clean(b.date);
+  if (tag) { setFont(ctx, 600, 26); ctx.fillStyle = C.gray; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(tag + ' · 정보', W - PX, baseline(footTop, normalLH(30), 26)); ctx.textAlign = 'left'; }
+  return footTop - (fn ? 46 : 0);
+}
+function drawTablePage(ctx, b) {
+  ctx.fillStyle = C.white; ctx.fillRect(0, 0, W, H);
+  const kicker = clean(b.kicker);
+  if (kicker) text(ctx, kicker, PX, PT + (84 - normalLH(30)) / 2, normalLH(30), 600, 30, INFO_ACCENT);
+  if (b.index && b.total) {
+    drawSegs(ctx, [
+      { t: String(b.index).padStart(2, '0'), w: 700, size: 28, color: C.ink },
+      { t: ' / ' + String(b.total).padStart(2, '0'), w: 500, size: 28, color: C.gray },
+    ], W - PX, baseline(PT + (84 - normalLH(28)) / 2, normalLH(28), 28), 'right');
+  }
+  const limit = drawInfoFooter(ctx, b) - 30;
+  let plan;
+  for (const sc of [1, 0.94, 0.88, 0.82]) { plan = planTablePage(ctx, b, sc); if (plan.end <= limit) break; }
+  plan.ops.forEach((o) => o.fn(o.y));
+}
+function drawInfoPage(ctx, b) {
+  ctx.fillStyle = C.white; ctx.fillRect(0, 0, W, H);
+  const kicker = clean(b.kicker);
+  if (kicker) text(ctx, kicker, PX, PT + (84 - normalLH(32)) / 2, normalLH(32), 600, 32, INFO_ACCENT);
+  if (b.index && b.total) {
+    drawSegs(ctx, [
+      { t: String(b.index).padStart(2, '0'), w: 700, size: 30, color: C.ink },
+      { t: ' / ' + String(b.total).padStart(2, '0'), w: 500, size: 30, color: C.gray },
+    ], W - PX, baseline(PT + (84 - normalLH(30)) / 2, normalLH(30), 30), 'right');
+  }
+  const limit = drawInfoFooter(ctx, b) - 30;
+  let plan;
+  for (const size of [40, 37, 34]) { plan = planInfoPage(ctx, b, size); if (plan.end <= limit) break; }
+  plan.ops.forEach((o) => o.fn(o.y));
+}
+function drawInfoEnd(ctx, b) {
+  ctx.fillStyle = DARK; ctx.fillRect(0, 0, W, H);
+  drawDateRow(ctx, b.date, b.day, '정보', INFO_ACCENT, DARK_GRAY, C.white);
+  const top = 449, LH = 118 * 1.22;
+  text(ctx, clean(b.end_head1 || '저장해두고'), PX, top, LH, 700, 118, C.white, -0.04);
+  text(ctx, clean(b.end_head2 || '필요할 때 보세요'), PX, top + LH, LH, 700, 118, C.white, -0.04);
+  let y = top + LH * 2 + 56;
+  text(ctx, '출처', PX, y, normalLH(28), 600, 28, DARK_GRAY); y += normalLH(28) + 14;
+  (Array.isArray(b.sources) ? b.sources : []).slice(0, 3).forEach((sr) => {
+    const t = [clean(sr.name), clean(sr.title)].filter(Boolean).join(' · ');
+    setFont(ctx, 500, 32); text(ctx, ellipsize(ctx, t, CW), PX, y, 48, 500, 32, DARK_SUB); y += 48;
+  });
+  const footTop = H - PB - normalLH(30);
+  const dd = String(b.as_of || b.data_date || '').split('.');
+  const asOf = dd.length === 2 ? `${Number(dd[0])}월 ${Number(dd[1])}일` : clean(b.as_of);
+  setFont(ctx, 500, 30);
+  text(ctx, ellipsize(ctx, `${asOf} 기준 내용이에요. 개인 상황은 전문가에게 확인하세요.`, CW), PX, footTop - 48, normalLH(30), 500, 30, DARK_GRAY);
+  text(ctx, clean(b.brand || '헤이코리안 구인구직'), PX, footTop, normalLH(30), 600, 30, DARK_GRAY);
+}
+
 // ── 마지막 장 ──
 function drawCta(ctx, b) {
   const ax = axisOf(b.axis);
@@ -442,11 +606,40 @@ function checkCard(b) {
     need('logos', logos.length === count, `로고가 ${logos.length}개인데 공고는 ${count}곳이에요. 수가 같아야 해요.`);
     const sub = b.sub || (b.open_total != null ? `지금 열려 있는 ${Number(b.open_total).toLocaleString('en-US')}건에서 골랐어요` : '');
     if (sub) over('sub', sub, 500, 40, -0.02, CW, '커버 설명 줄이');
+  } else if (b.type === 'info_cover') {
+    need('date', clean(b.date), '날짜가 없어요.');
+    need('title1', clean(b.title1), '커버 제목 첫 줄이 없어요.');
+    [['title1', b.title1], ['title2', b.title2]].forEach(([f, t]) => { if (clean(t) && px(t, 700, 84, -0.045) > CW) issues.push({ field: f, problem: 'too_long', detail: '커버 제목 한 줄이 너무 길어요. 한 줄 8자 안쪽으로 써요.' }); });
+    if (clean(b.sub)) { const w = px(b.sub, 500, 40, -0.02); if (w > CW * 2) issues.push({ field: 'sub', problem: 'too_long', detail: '커버 설명이 두 줄을 넘어요.' }); }
+  } else if (b.type === 'info_page' && Array.isArray(b.rows) && b.rows.length) {
+    need('head', clean(b.head), '제목이 없어요.');
+    if (clean(b.head) && px(b.head, 700, 60, -0.035) > CW * 2) issues.push({ field: 'head', problem: 'too_long', detail: '제목이 두 줄을 넘어요.' });
+    if (b.rows.length > 6) issues.push({ field: 'rows', problem: 'too_many', detail: `표는 6줄까지예요. 지금 ${b.rows.length}줄이에요.` });
+    b.rows.forEach((r, i) => {
+      need(`rows[${i}]`, clean(r.label) && clean(r.value), '대상과 금액이 모두 있어야 해요.');
+      if (clean(r.value) && px(r.value, 700, 64, -0.03) > TBL.valueW) issues.push({ field: `rows[${i}].value`, problem: 'too_long', detail: '금액 칸이 넘쳐요. $00.00 형식으로 써요.' });
+      if (clean(r.label) && px(r.label, 600, 30, -0.02) > (CW - TBL.valueW - TBL.gap) * 2) issues.push({ field: `rows[${i}].label`, problem: 'too_long', detail: '대상 이름이 두 줄을 넘어요.' });
+    });
+    if (!issues.length) { const plan = planTablePage(ctx, b, 0.82); if (plan.end > H - PB - normalLH(30) - 76) issues.push({ field: 'rows', problem: 'overflow', detail: '표가 장을 넘어요. 줄을 줄이거나 장을 나눠요.' }); }
+    const hit = BLOCKED.find((r) => r.re.test([b.head, ...b.rows.map((x) => x.label)].map(clean).join(' ')));
+    if (hit) issues.push({ field: 'rows', problem: 'not_allowed', detail: hit.why });
+  } else if (b.type === 'info_page') {
+    need('head', clean(b.head), '소제목이 없어요.');
+    const body = arr(b.body);
+    need('body', body.length >= 1 && body.length <= 4, `본문은 1~4개예요. 지금 ${body.length}개예요.`);
+    if (clean(b.head)) { const w = px(b.head, 700, 68, -0.035); if (w > CW * 3) issues.push({ field: 'head', problem: 'too_long', detail: '소제목이 세 줄을 넘어요.' }); }
+    if (!issues.length) { const plan = planInfoPage(ctx, b, 34); if (plan.end > H - PB - normalLH(30) - 30) issues.push({ field: 'body', problem: 'overflow', detail: '본문이 장을 넘어요. 줄이거나 장을 나눠요.' }); }
+    const hit = BLOCKED.find((r) => r.re.test([b.head, ...body].map(clean).join(' ')));
+    if (hit) issues.push({ field: 'body', problem: 'not_allowed', detail: hit.why });
+  } else if (b.type === 'info_end') {
+    need('date', clean(b.date), '날짜가 없어요.');
+    need('sources', Array.isArray(b.sources) && b.sources.length >= 1, '출처가 없어요. 1차 자료를 1개 이상 적어요.');
+    need('as_of', clean(b.as_of || b.data_date), '기준일이 없어요.');
   } else if (b.type === 'cta') {
     need('date', clean(b.date), '날짜가 없어요.');
     arr(b.body).forEach((t, i) => over(`body[${i}]`, t, 500, 40, -0.02, CW, '본문 줄이'));
   } else {
-    issues.push({ field: 'type', problem: 'missing', detail: 'type 은 cover | job | list | cta 중 하나예요.' });
+    issues.push({ field: 'type', problem: 'missing', detail: 'type 은 cover | job | list | cta | info_cover | info_page | info_end 중 하나예요.' });
   }
   return { ok: issues.length === 0, issues };
 }
@@ -460,6 +653,7 @@ function planBundle(b) {
   const meta = { axis: b.axis, date: b.date, day: b.day, theme: b.theme };
   if (!clean(b.date) || !clean(b.theme)) issues.push({ field: 'bundle', problem: 'missing', detail: '날짜와 주제가 필요해요.' });
   if (b.format === 'list') return planList(b, meta, issues);
+  if (b.format === 'info') return planInfo(b, meta, issues);
   const max = Math.min(Number(b.max) || 5, 5), min = Number(b.min) || 3;
   const seen = new Set(), perCat = {}, picked = [];
   for (const j of Array.isArray(b.jobs) ? b.jobs : []) {
@@ -513,17 +707,39 @@ function planList(b, meta, issues) {
     at += n;
   }
   const cards = [
-    { ...meta, type: 'cover', count: picked.length, open_total: b.open_total, logos: picked.map((c) => ({ url: c.logo_url, name: c.company })) },
+    { ...meta, type: 'cover', count: picked.length, open_total: b.open_total, logos: picked.slice(0, 5).map((c) => ({ url: c.logo_url, name: c.company })) },
     ...lists,
     { ...meta, type: 'cta', open_total: b.open_total, count: picked.length, data_date: b.data_date },
   ];
   return { ok, count: picked.length, issues, rejected, cards };
 }
 
+// 정보 묶음: 표지 포함 3~5장. b.info = { eyebrow, title1, title2, sub, kind, status,
+//   pages: [{ kicker, head, lead?, rows?[{group,label,sub,value,delta}], note?{tag,text}, body?[], source }],
+//   sources: [{ name, title, url }], as_of, end?: true }
+// 마지막 장은 따로 "저장하세요" 장을 두지 않고, 다시 볼 표나 공고 읽는 예시 장으로 끝낸다.
+// 기준일과 전문가 확인 안내는 마지막 장 아래에 작게 붙는다.
+function planInfo(b, meta, issues) {
+  const inf = b.info || {};
+  const pages = Array.isArray(inf.pages) ? inf.pages : [];
+  const withEnd = inf.end === true;
+  const total = 1 + pages.length + (withEnd ? 1 : 0);
+  if (pages.length < 2 || total > 5) issues.push({ field: 'pages', problem: 'count', detail: `표지 포함 3~5장이에요. 지금 ${total}장이에요.` });
+  const asOf = clean(inf.as_of || b.data_date);
+  const cover = { ...meta, type: 'info_cover', eyebrow: inf.eyebrow, title1: inf.title1, title2: inf.title2, sub: inf.sub, kind: inf.kind, status: inf.status };
+  const inner = pages.map((pg, i) => ({ ...meta, type: 'info_page', kicker: pg.kicker, head: pg.head, lead: pg.lead, rows: pg.rows, note: pg.note, body: pg.body, source: pg.source, index: i + 1, total: pages.length,
+    foot_note: !withEnd && i === pages.length - 1 && asOf ? `${asOf} 기준이에요. 개인 상황은 해당 기관이나 전문가에게 확인하세요.` : '' }));
+  const end = withEnd ? [{ ...meta, type: 'info_end', sources: inf.sources, as_of: asOf }] : [];
+  const rejected = [];
+  [cover, ...inner, ...end].forEach((c, i) => { const r = checkCard(c); if (!r.ok) r.issues.forEach((x) => issues.push({ ...x, field: (i === 0 ? 'cover' : i > pages.length ? 'end' : `pages[${i - 1}]`) + '.' + x.field })); });
+  const ok = issues.length === 0;
+  return { ok, count: pages.length, issues, rejected, cards: ok ? [cover, ...inner, ...end] : [] };
+}
+
 // ── 진입점 ──
 async function renderV2(b) {
   b = b || {};
-  if (!['cover', 'job', 'list', 'cta'].includes(b.type)) throw Object.assign(new Error('type 은 cover | job | list | cta 중 하나'), { status: 400 });
+  if (!['cover', 'job', 'list', 'cta', 'info_cover', 'info_page', 'info_end'].includes(b.type)) throw Object.assign(new Error('type 은 cover | job | list | cta | info_cover | info_page | info_end 중 하나'), { status: 400 });
   // strict 가 기본. 기준 미달·넘침이 있으면 그리지 않는다. 시험용으로만 "strict": false 를 쓴다.
   if (b.strict !== false) {
     const res = checkCard(b);
@@ -533,6 +749,9 @@ async function renderV2(b) {
   if (b.type === 'cover') await drawCover(ctx, b);
   else if (b.type === 'job') await drawJob(ctx, b);
   else if (b.type === 'list') drawList(ctx, b);
+  else if (b.type === 'info_cover') drawInfoCover(ctx, b);
+  else if (b.type === 'info_page') (Array.isArray(b.rows) && b.rows.length ? drawTablePage : drawInfoPage)(ctx, b);
+  else if (b.type === 'info_end') drawInfoEnd(ctx, b);
   else drawCta(ctx, b);
   return canvas.toBuffer('image/png');
 }
