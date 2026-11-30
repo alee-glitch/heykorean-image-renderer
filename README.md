@@ -150,7 +150,9 @@ Medium · SemiBold 가 없으면 Regular · Bold 로 대체해서 그린다.
   "jobs": [ { "id": "1207-01", "no": "01", "region": "뉴욕·뉴저지", "field": "사무·회계", "role": "회계 스태프 (신입 가능)",
               "company": "Bluestone CPA Group", "where": "Fort Lee, NJ", "pay": "$55,000–$65,000/년", "deadline": "12/15",
               "logo_url": "", "source_url": "https://job.heykorean.com/job/view/..." } ],
-  "find_text": "공고 링크는 스토리 하이라이트 '이번 주 공고'에서 번호로 찾을 수 있어요"
+  "find_text": "공고 링크는 스토리 하이라이트 '이번 주 공고'에서 번호로 찾을 수 있어요",
+  "caption": "캡션 전문 (선택)",
+  "stories": [ { "no": "01", "text": "회계 스태프 · Bluestone CPA Group · Fort Lee, NJ", "link": "https://job.heykorean.com/job/view/..." } ]
 }
 ```
 
@@ -165,6 +167,9 @@ Medium · SemiBold 가 없으면 Regular · Bold 로 대체해서 그린다.
 | `highlights` | 선택 | 눈여겨볼 공고 0~2곳. `no` 는 `jobs` 에 있는 번호여야 한다. 없으면 하이라이트 장을 넣지 않는다 |
 | `jobs[]` | 필수 8곳 이상 | `no`, `region`, `role`, `company`, `where`, `pay` 필수. `deadline` 은 "12/15"면 "마감 12/15", "상시 채용"처럼 숫자가 없으면 그대로 그린다. `pay` 는 받은 문자열 그대로 그린다 |
 | `find_text` | 권장 | 지역 안내 장과 마지막 장에 들어간다(마지막 장에서 3줄까지) |
+| `jobs[].source_text` | 권장 | 원문 묶음("회사 칸: …", "제목 칸: …", 근무지 주소·주·고용형태·경력·급여·비자·마감일 칸 + "본문:"). `HK.send` 와 같은 형식이고 `HK.weekly` 가 채운다. 렌더 서버는 그리지 않고, n8n 사실 확인 단계가 원문 대조에 쓴다 |
+| `caption` | 선택 | 캡션 전문. 렌더 서버는 쓰지 않고 n8n 이 시안에 그대로 쓴다 |
+| `stories` | 선택 | 스토리 문구 배열 `[{ "no": "01", "text": "…", "link": "https://…" }]`. 렌더 서버는 쓰지 않고 n8n 이 스토리 하이라이트 시안에 쓴다 |
 | `guide_head`, `end_head`, `sub` | 선택 | 지역 안내 장 제목(기본 "지역별로 모았어요"), 마지막 장 둘째 줄(기본 "번호로 찾아보세요"), 커버 아래 한 줄 |
 
 장 구성: `weekly_cover` → `weekly_guide` → `weekly_highlight`(있으면) → `weekly_list` × N → `cta`.

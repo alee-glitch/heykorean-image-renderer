@@ -191,6 +191,16 @@
     return safe((from === 0 ? head : '') + c.body.slice(from, from + len) + (c.body.length > from + len ? `\n…(${c.body.length - from - len}자 더)` : ''));
   };
 
+  // n8n 사실 확인 단계가 원문과 대조할 때 쓰는 원문 묶음. HK.send 와 HK.weekly 가 같은 형식을 쓴다.
+  const sourceTextOf = (x, d, c, p) => {
+    const fields = {
+      '회사 칸': c.name || x.company_name, '제목 칸': d.title || x.title, '근무지 주소 칸': d.address || '', '근무 위치 칸': d.working_location || '',
+      '회사 도시 칸': c.city || '', '주 칸': HK._stateKo(x.area_code), '고용형태 칸': EMP[String(d.employment_type || '').split(',')[0]] || '',
+      '경력 칸': expOf(x, d), '급여 칸': p.kind === 'amount' ? `${p.pay} ${p.pay_unit}` : (p.kind === 'none' ? '면접 후 협의' : '오류'),
+      '비자 칸': visaOf(d) || '없음', '마감일 칸': String(x.perioid_end).slice(0, 10),
+    };
+    return Object.entries(fields).map(([a, b]) => `${a}: ${b}`).join('\n') + '\n\n본문:\n' + bodyOf(d);
+  };
   // cards: [{ id, role, where?, company?, tasks?, needs?, extra? }]  — 사람이(Claude 가) 원문을 읽고 쓴 칸만
   // meta:  { webhook, axis, theme, format, date: 'YYYY-MM-DD'(게시 예정일), hook, tags: [], ask?, open_total? }
   HK.send = async (cards, meta) => {
@@ -206,13 +216,7 @@
       const p = payOf(d), st = stateOf(x);
       const where = k.where || [c.city || x.company_city, st].filter(Boolean).join(', ');
       const deadline = mdKo(String(x.perioid_end).slice(0, 10)) + ' 마감';
-      const fields = {
-        '회사 칸': c.name || x.company_name, '제목 칸': d.title || x.title, '근무지 주소 칸': d.address || '', '근무 위치 칸': d.working_location || '',
-        '회사 도시 칸': c.city || '', '주 칸': HK._stateKo(x.area_code), '고용형태 칸': EMP[String(d.employment_type || '').split(',')[0]] || '',
-        '경력 칸': expOf(x, d), '급여 칸': p.kind === 'amount' ? `${p.pay} ${p.pay_unit}` : (p.kind === 'none' ? '면접 후 협의' : '오류'),
-        '비자 칸': visaOf(d) || '없음', '마감일 칸': String(x.perioid_end).slice(0, 10),
-      };
-      const source_text = Object.entries(fields).map(([a, b]) => `${a}: ${b}`).join('\n') + '\n\n본문:\n' + bodyOf(d);
+      const source_text = sourceTextOf(x, d, c, p);
       jobs.push({
         source_url: 'https://job.heykorean.com/job/view/' + x.id, company: k.company || c.name || x.company_name, role: k.role, where,
         state: st, employment_type: EMP[String(d.employment_type || '').split(',')[0]] || '', experience: expOf(x, d),
@@ -237,7 +241,8 @@
 
   // ── 주간 공고 모음 (월요일) ──
   // cards: [{ id, role, field?, reason? }]  — 원문을 읽고 쓴 직무명(필수), 직군(선택), 눈여겨볼 이유(선택, 2곳까지)
-  // meta:  { date: 'YYYY-MM-DD'(게시 예정일, 뉴욕), week_label?, title?, find_text?, webhook?, dry? }
+  // meta:  { date: 'YYYY-MM-DD'(게시 예정일, 뉴욕), week_label?, title?, find_text?, caption?, stories?: [{ no, text, link }], webhook?, dry? }
+  //        caption, stories 는 받은 그대로 묶음 JSON 에 넣는다(n8n 이 캡션·스토리 시안에 쓴다).
   // 규칙은 기존 judge·payOf 를 그대로 쓴다. 급여는 "/년", "/시간" 표기로 바꾼다. 결과는 렌더 서버 format "weekly" 입력이다.
   const REGION_OF = (st) => (['NY', 'NJ'].includes(st) ? '뉴욕·뉴저지' : st === 'GA' ? '조지아'
     : ['AL', 'TX', 'VA', 'NC', 'SC', 'TN', 'FL'].includes(st) ? '남부' : ['IN', 'IL', 'MI', 'OH', 'WI', 'MN'].includes(st) ? '중서부'
@@ -268,6 +273,7 @@
         role: k.role, company: k.company || c.name || x.company_name || '', where: [c.city || x.company_city, st].filter(Boolean).join(', '),
         pay: weeklyPay(p), deadline: `${Number(end.slice(5, 7))}/${Number(end.slice(8, 10))}`,
         logo_url: c.logo || '', source_url: 'https://job.heykorean.com/job/view/' + x.id, reason: k.reason || '',
+        source_text: sourceTextOf(x, d, c, p),
       });
     }
     // 1~2곳뿐인 지역은 "그 외 지역"으로 합친다 (안내 장 regions 도 같이)
@@ -296,6 +302,8 @@
       regions, highlights, jobs: rows.map(({ _id, _i, reason, ...r }) => r),
       find_text: meta.find_text || "공고 링크는 스토리 하이라이트 '이번 주 공고'에서 번호로 찾을 수 있어요",
       hook: meta.hook || '', tags: meta.tags || [],
+      ...(meta.caption != null ? { caption: meta.caption } : {}),
+      ...(Array.isArray(meta.stories) ? { stories: meta.stories } : {}),
     };
     HK._lastWeekly = bundle;
     if (rows.length < 8) return { sent: false, why: `기준을 통과한 공고가 ${rows.length}곳이라 8곳이 안 돼요.`, rejected, bundle };
