@@ -174,7 +174,7 @@ Medium · SemiBold 가 없으면 Regular · Bold 로 대체해서 그린다.
 
 장 구성: `weekly_cover` → `weekly_guide` → `weekly_highlight`(있으면) → `weekly_list` × N → `cta`.
 목록 장은 지역마다 새 장으로 넘기고, 한 장 4곳(직무명이 두 줄이거나 급여와 마감이 한 줄에 안 들어가는 공고가 그 지역에 있으면 3곳)씩 고르게 나눈다(예: 11곳 → 4·4·3, 5곳 → 3·2).
-전체 20장을 넘거나 공고가 8곳 미만이면 `ok: false`.
+전체 10장을 넘거나 공고가 8곳 미만이면 `ok: false`. 인스타 Graph API 는 캐러셀을 10장까지만 받는다(앱에서 직접 올릴 때는 20장). 고정 장(커버·지역 안내·하이라이트·마지막 장)이 3~4장이라 목록 장은 6~7장, 공고는 보통 24곳 안팎까지 들어간다. 지역이 많거나 긴 줄이 있으면 더 적다.
 
 ### format: "news_single" — 뉴스 한 장
 
@@ -186,11 +186,17 @@ Medium · SemiBold 가 없으면 Regular · Bold 로 대체해서 그린다.
   "who": "뉴저지에서 일하는 대부분 근로자. 소규모·계절 사업장은 $16.25",
   "when": "2027년 1월 1일부터",
   "action": "1월 첫 급여명세서의 시급이 바뀌었는지 확인하세요",
-  "source": "뉴저지 노동부", "as_of": "12월 8일"
+  "source": "뉴저지 노동부", "as_of": "12월 8일",
+  "sources": [
+    { "name": "뉴저지 노동부", "title": "New Jersey Minimum Wage to Increase to $16.48/Hour",
+      "url": "https://www.nj.gov/labor/lwdhome/press/2026/20260929_min_wage.shtml" }
+  ]
 }
 ```
 
 필수: `title1`, `what`, `who`, `when`, `action`, `source`, `as_of`. 네 칸은 각각 두 줄까지. 카드 type 은 `news_single` 한 장이다.
+
+`sources` 는 렌더 서버가 그리지 않는다. 카드 아래 출처 표시는 `source` 한 줄이고, `sources` 는 n8n 사실 확인용이다(아래 "사실 확인 출처").
 
 뉴스 캐러셀(3~5장)은 기존 `format: "info"` 를 쓰고 `info.label` 에 `"US JOB NEWS"` 를 넣는다. 커버 라벨이 파란 글자로 바뀌고 내지 아래 표시가 "· 뉴스"가 된다.
 
@@ -208,14 +214,35 @@ Medium · SemiBold 가 없으면 Regular · Bold 로 대체해서 그린다.
       { "kicker": "해결 방법", "head": "서명 전에 이메일로 물어보세요", "body": ["…"] }
     ],
     "checklist": { "head": "서명 전 체크리스트", "items": ["…", "…", "…"] },
-    "as_of": "12월 10일"
+    "as_of": "12월 10일",
+    "sources": [
+      { "name": "미국 노동부", "title": "Exemptions from overtime pay", "url": "https://www.dol.gov/agencies/whd/overtime" }
+    ]
   }
 }
 ```
 
 - 장 구성: `guide_cover` → `guide_page` × 1~3 → `guide_checklist`.
+- `guide.sources` 는 n8n 사실 확인용이다(아래 "사실 확인 출처"). 묶음 맨 위 `sources` 에 넣어도 된다.
 - `guide_page` 는 기존 정보 내지와 같은 칸(`head`, `lead`, `body` 1~4개 또는 `rows` 표 6줄까지, `note`)을 쓰고, `kicker`(단계)가 필수다. 가상 사례면 `"example": true`(또는 표시할 글자)를 넣어 머리글 옆에 "예시"를 붙인다.
 - `guide_checklist` 는 항목 3~7개, 항목마다 두 줄까지. 아래에 "{as_of} 기준이에요. 개인 상황은 해당 기관이나 전문가에게 확인하세요."가 들어간다.
+
+### 사실 확인 출처 (`sources`) — news_single · guide
+
+렌더 서버는 이 칸을 보지 않는다. n8n 1D 가 묶음을 받으면 렌더 전에 각 `url` 의 원문을 직접 받아 카드 장마다 숫자·날짜·시행일·적용 대상·확정/제안 구분을 대조하고, 하나라도 맞지 않으면 시안을 만들지 않고 슬랙에 실패 알림을 보낸다.
+
+| 필드 | 필수 | 내용 |
+|---|---|---|
+| `sources[].name` | 예 | 기관 이름. 슬랙 시안의 출처 목록에 그대로 나온다 |
+| `sources[].url` | 예 | 1차 자료 페이지 주소(USCIS, DOL, BLS, IRS, 주 노동부·주지사실, 연방관보). PDF 가 아닌 HTML 페이지 |
+| `sources[].title` | 선택 | 원문 제목. 사람이 볼 때 참고용 |
+| `source_texts[]` | 선택 | `{ "url", "text" }`. 페이지가 스크립트로 그려져서 받은 본문이 300자 미만일 때만 이 글을 대신 쓴다 |
+
+- news_single 은 묶음 맨 위 `sources`, guide 는 `guide.sources`(없으면 맨 위 `sources`).
+- 출처가 없거나 원문을 받지 못하면 그 출처에 기댄 내용은 모두 사실 확인 실패로 본다.
+- 카드 아래 "○월 ○일 기준"(`as_of`)은 카드를 만든 날이라 대조하지 않는다.
+- 가이드의 `"example": true` 장은 가상 회사·금액은 대조하지 않고, 그 장이 설명하는 제도·법·용어만 대조한다.
+- weekly 는 `sources` 대신 공고마다 `source_text`(공고 원문)로 대조한다. `HK.weekly` 가 채운다.
 
 ### 새 카드 type 한눈에
 

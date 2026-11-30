@@ -1084,7 +1084,9 @@ function checkNewCard(b, issues, px, over, need) {
 }
 
 // ── 새 형식 묶음 ──
-// 주간 공고 모음: 커버 → 지역 안내 → 하이라이트(있으면) → 지역별 목록 → 마지막 장. 전체 20장까지.
+// 주간 공고 모음: 커버 → 지역 안내 → 하이라이트(있으면) → 지역별 목록 → 마지막 장.
+// 인스타 Graph API 캐러셀은 10장까지라(앱에서는 20장) 전체 10장을 넘으면 받지 않는다.
+const WEEKLY_MAX_SLIDES = 10;
 function planWeekly(b, meta, issues) {
   const ctx = createCanvas(10, 10).getContext('2d');
   const jobs = Array.isArray(b.jobs) ? b.jobs : [];
@@ -1136,7 +1138,7 @@ function planWeekly(b, meta, issues) {
     { ...meta, axis: 'region', type: 'cta', label: 'WEEKLY JOBS', data_date: b.data_date, headline_pre: '이번 주', headline_num: `${jobs.length}곳`, headline_post: clean(b.end_head) || '번호로 찾아보세요',
       body: findLines.slice(0, 3), note: '공고 내용은 게시일 기준이에요. 지원 전에 회사에 확인하세요.' },
   ];
-  if (cards.length > 20) issues.push({ field: 'bundle', problem: 'too_many_slides', detail: `전체 ${cards.length}장이에요. 인스타 캐러셀은 20장까지라 공고를 줄여야 해요.` });
+  if (cards.length > WEEKLY_MAX_SLIDES) issues.push({ field: 'bundle', problem: 'too_many_slides', detail: `전체 ${cards.length}장이에요. 인스타 API 캐러셀은 ${WEEKLY_MAX_SLIDES}장까지라 공고를 줄여야 해요.` });
   cards.forEach((c, i) => { const r = checkCard(c); if (!r.ok) r.issues.forEach((x) => issues.push({ ...x, field: `cards[${i}:${c.type}].` + x.field })); });
   const ok = issues.length === 0;
   return { ok, count: jobs.length, slides: cards.length, issues, rejected: [], cards: ok ? cards : [] };
