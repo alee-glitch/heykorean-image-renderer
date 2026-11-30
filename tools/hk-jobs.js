@@ -3,6 +3,7 @@
    1) HK.candidates(cfg)  주제에 맞는 후보를 모은다. 기계로 판정할 수 있는 규칙만 적용한다.
    2) HK.peek(i)          후보 하나의 본문을 읽기 좋게 돌려준다 (= & ? 는 § 로 바꿔서).
    3) HK.send(cards, meta) 카드 글(직무명, 하는 일, 필요한 것 등)만 받아, 나머지 칸은 공고 데이터로 채워 n8n 시안 워크플로우로 보낸다.
+   4) HK.weekly(cards, meta) 월요일 주간 공고 모음(format "weekly") JSON 을 만든다. webhook 이 있고 dry 가 아니면 보낸다.
    규칙 원문은 CONTENT_RULES.md. 이 파일과 렌더 서버 v2.js 의 숫자(급여 범위, 공개 의무 주)는 같아야 한다. */
 (() => {
   const PAY_REQUIRED = new Set(['CA', 'CO', 'CT', 'DC', 'HI', 'IL', 'ME', 'MD', 'MA', 'MN', 'NJ', 'NY', 'VT', 'VA', 'WA']);
@@ -234,6 +235,66 @@
     return { sent: res.ok, status: res.status, count: jobs.length, date: bundle.date, rejected };
   };
 
-  HK.version = '2026-11-16';
+  // ── 주간 공고 모음 (월요일) ──
+  // cards: [{ id, role, field?, reason? }]  — 원문을 읽고 쓴 직무명(필수), 직군(선택), 눈여겨볼 이유(선택, 2곳까지)
+  // meta:  { date: 'YYYY-MM-DD'(게시 예정일, 뉴욕), week_label?, title?, find_text?, webhook?, dry? }
+  // 규칙은 기존 judge·payOf 를 그대로 쓴다. 급여는 "/년", "/시간" 표기로 바꾼다. 결과는 렌더 서버 format "weekly" 입력이다.
+  const REGION_OF = (st) => (['NY', 'NJ'].includes(st) ? '뉴욕·뉴저지' : st === 'GA' ? '조지아'
+    : ['AL', 'TX', 'VA', 'NC', 'SC', 'TN', 'FL'].includes(st) ? '남부' : ['IN', 'IL', 'MI', 'OH', 'WI', 'MN'].includes(st) ? '중서부'
+    : ['CA', 'NV', 'WA', 'OR', 'AZ', 'HI'].includes(st) ? '서부' : '기타 지역');
+  const REGION_ORDER = ['뉴욕·뉴저지', '조지아', '남부', '중서부', '서부', '기타 지역'];
+  const FIELD_OF = { '11': '사무·경영', '12': '마케팅', '14': '디자인', '15': '무역·물류', '17': '뷰티', '19': '생산·제조', '22': '의료', '25': '식당' };
+  const PER = { '연봉': '/년', '시급': '/시간', '주급': '/주', '월급': '/월' };
+  const weeklyPay = (p) => {
+    const [a, b] = p.pay.split(' ~ ');
+    return (b ? `${a}–${b}` : a) + (PER[p.pay_unit] || '');
+  };
+  HK.weekly = async (cards, meta) => {
+    await HK.load(true);
+    const date = meta.date, rows = [], rejected = [];
+    for (const k of cards) {
+      const x = HK._open.get(String(k.id));
+      if (!x) { rejected.push({ id: k.id, why: '게시 중이 아님' }); continue; }
+      // 목록형 기준: 급여 금액 필수, 게시일 기준 마감 5일 이상 남음
+      const j = await judge(x, { date, format: 'list', minBody: 0, skipUsed: true });
+      if (j.drop) { rejected.push({ id: k.id, why: j.drop }); continue; }
+      if (!String(k.role || '').trim()) { rejected.push({ id: k.id, why: '직무명(role)이 없음' }); continue; }
+      const r = await info(x.id); const d = r.job || {}, c = r.company || {};
+      const p = payOf(d), st = stateOf(x);
+      const end = String(x.perioid_end).slice(0, 10);
+      rows.push({
+        _id: x.id, region: REGION_OF(st), field: k.field || FIELD_OF[String(x.category || '').slice(0, 2)] || '',
+        role: k.role, company: k.company || c.name || x.company_name || '', where: [c.city || x.company_city, st].filter(Boolean).join(', '),
+        pay: weeklyPay(p), deadline: `${Number(end.slice(5, 7))}/${Number(end.slice(8, 10))}`,
+        logo_url: c.logo || '', source_url: 'https://job.heykorean.com/job/view/' + x.id, reason: k.reason || '',
+      });
+    }
+    rows.sort((a, b) => REGION_ORDER.indexOf(a.region) - REGION_ORDER.indexOf(b.region));
+    const mmdd = md(date).replace('.', '');
+    rows.forEach((r, i) => { r.no = String(i + 1).padStart(2, '0'); r.id = `${mmdd}-${r.no}`; });
+    const regions = REGION_ORDER.map((name) => {
+      const js = rows.filter((r) => r.region === name); if (!js.length) return null;
+      const fc = {}; js.forEach((r) => { if (r.field) fc[r.field] = (fc[r.field] || 0) + 1; });
+      return { name, count: js.length, fields: Object.entries(fc).sort((a, b) => b[1] - a[1]).slice(0, 3).map((e) => e[0]).join(' · ') };
+    }).filter(Boolean);
+    const highlights = rows.filter((r) => r.reason).slice(0, 2).map((r) => ({ no: r.no, role: r.role, company: r.company, where: r.where, pay: r.pay, deadline: r.deadline, reason: r.reason }));
+    const dd = new Date(date + 'T12:00:00Z');
+    const bundle = {
+      format: 'weekly', date: md(date), day: DAY[dd.getUTCDay()], data_date: md(etDate()),
+      week_label: meta.week_label || `${dd.getUTCMonth() + 1}월 ${Math.ceil(dd.getUTCDate() / 7)}째주`,
+      title: meta.title || (rows.length >= 12 ? '이번 주 급여 공개 채용공고' : '이번 주 주요 채용공고'), count: rows.length,
+      regions, highlights, jobs: rows.map(({ _id, reason, ...r }) => r),
+      find_text: meta.find_text || "공고 링크는 스토리 하이라이트 '이번 주 공고'에서 번호로 찾을 수 있어요",
+      hook: meta.hook || '', tags: meta.tags || [],
+    };
+    HK._lastWeekly = bundle;
+    if (rows.length < 8) return { sent: false, why: `기준을 통과한 공고가 ${rows.length}곳이라 8곳이 안 돼요.`, rejected, bundle };
+    if (meta.dry || !meta.webhook) return { sent: false, dry: true, count: rows.length, rejected, bundle };
+    const res = await fetch(meta.webhook, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(bundle) });
+    if (res.ok) rows.forEach((r) => { const x = HK._open.get(String(r._id)); HK.used.push({ id: r._id, company_id: x && x.company_id, date }); });
+    return { sent: res.ok, status: res.status, count: rows.length, rejected };
+  };
+
+  HK.version = '2026-11-30';
   return 'HK ready';
 })();
