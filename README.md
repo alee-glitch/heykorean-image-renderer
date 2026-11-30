@@ -226,3 +226,7 @@ Medium · SemiBold 가 없으면 Regular · Bold 로 대체해서 그린다.
 | `guide_checklist` | 가이드 마지막 장 | `items` 3~7 |
 
 기존 `info_cover` 에는 `label` 칸이 추가됐다(없으면 예전처럼 "정보").
+
+`HK.weekly` 로 만든 주간 묶음은 공고가 1~2곳뿐인 지역을 "그 외 지역"으로 합치고, 지역 → 직군 → 원래 순서로 정렬한 뒤 번호를 매긴다.
+
+목록형 표지(`cover`)의 `logos` 는 `min(count, 5)`개 또는 `count`개면 통과한다. 그리는 로고는 앞 5개다.

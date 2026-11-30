@@ -617,8 +617,8 @@ function checkCard(b) {
     need('theme', clean(b.theme), '주제가 없어요.');
     const logos = Array.isArray(b.logos) ? b.logos : [];
     const count = b.count != null ? Number(b.count) : 5;
-    // 로고는 5개까지 그린다. 목록형(6~15곳)은 앞 5곳 로고만 받는다.
-    need('logos', logos.length === Math.min(count, 5), `로고가 ${logos.length}개인데 공고는 ${count}곳이에요. 로고는 ${Math.min(count, 5)}개여야 해요.`);
+    // 로고는 5개까지 그린다. 목록형(6~15곳)은 앞 5곳 로고만 넘기지만, 표지를 직접 그리는 호출이 로고를 전부 보내도 통과한다.
+    need('logos', logos.length === Math.min(count, 5) || logos.length === count, `로고가 ${logos.length}개인데 공고는 ${count}곳이에요. 로고는 ${Math.min(count, 5)}개(또는 ${count}개)여야 해요.`);
     const sub = b.sub || (b.open_total != null ? `지금 열려 있는 ${Number(b.open_total).toLocaleString('en-US')}건에서 골랐어요` : '');
     if (sub) over('sub', sub, 500, 40, -0.02, CW, '커버 설명 줄이');
   } else if (b.type === 'info_cover') {

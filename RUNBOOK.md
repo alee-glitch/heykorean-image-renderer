@@ -69,6 +69,7 @@
    ```js
    const w = await HK.weekly([{ id, role, reason? }, ...], { date, dry: true });
    ```
+   도구는 공고가 1~2곳뿐인 지역을 "그 외 지역"으로 합치고(안내 장 regions 도 같이), 지역 순서 → 지역 안에서 직군별 → 원래 순서로 정렬한 뒤 01, 02… 번호를 매긴다.
    `w.bundle` 을 렌더 서버 `/render/v2/bundle` 에 넣어 `ok: true` 인지 본다.
 6. 문제가 없으면 `webhook` 을 넣고 `dry` 없이 다시 부른다.
 7. 스토리 하이라이트 "이번 주 공고"에 번호와 링크가 맞게 올라가도록 `w.bundle.jobs` 의 `no`, `source_url` 목록을 함께 남긴다.

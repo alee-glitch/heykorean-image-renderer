@@ -241,8 +241,9 @@
   // 규칙은 기존 judge·payOf 를 그대로 쓴다. 급여는 "/년", "/시간" 표기로 바꾼다. 결과는 렌더 서버 format "weekly" 입력이다.
   const REGION_OF = (st) => (['NY', 'NJ'].includes(st) ? '뉴욕·뉴저지' : st === 'GA' ? '조지아'
     : ['AL', 'TX', 'VA', 'NC', 'SC', 'TN', 'FL'].includes(st) ? '남부' : ['IN', 'IL', 'MI', 'OH', 'WI', 'MN'].includes(st) ? '중서부'
-    : ['CA', 'NV', 'WA', 'OR', 'AZ', 'HI'].includes(st) ? '서부' : '기타 지역');
-  const REGION_ORDER = ['뉴욕·뉴저지', '조지아', '남부', '중서부', '서부', '기타 지역'];
+    : ['CA', 'NV', 'WA', 'OR', 'AZ', 'HI'].includes(st) ? '서부' : '그 외 지역');
+  const REGION_ORDER = ['뉴욕·뉴저지', '조지아', '남부', '중서부', '서부', '그 외 지역'];
+  const OTHER = '그 외 지역';
   const FIELD_OF = { '11': '사무·경영', '12': '마케팅', '14': '디자인', '15': '무역·물류', '17': '뷰티', '19': '생산·제조', '22': '의료', '25': '식당' };
   const PER = { '연봉': '/년', '시급': '/시간', '주급': '/주', '월급': '/월' };
   const weeklyPay = (p) => {
@@ -269,7 +270,16 @@
         logo_url: c.logo || '', source_url: 'https://job.heykorean.com/job/view/' + x.id, reason: k.reason || '',
       });
     }
-    rows.sort((a, b) => REGION_ORDER.indexOf(a.region) - REGION_ORDER.indexOf(b.region));
+    // 1~2곳뿐인 지역은 "그 외 지역"으로 합친다 (안내 장 regions 도 같이)
+    const perRegion = {};
+    rows.forEach((r) => { perRegion[r.region] = (perRegion[r.region] || 0) + 1; });
+    rows.forEach((r) => { if (r.region !== OTHER && perRegion[r.region] <= 2) r.region = OTHER; });
+    // 정렬: 지역 순서 → 지역 안에서 직군별로 묶음(직군은 처음 나온 순서) → 원래 순서. 번호는 정렬 뒤에 매긴다.
+    rows.forEach((r, i) => { r._i = i; });
+    const fieldRank = {};
+    rows.forEach((r) => { const k = r.region + '|' + r.field; if (!(k in fieldRank)) fieldRank[k] = r._i; });
+    rows.sort((a, b) => (REGION_ORDER.indexOf(a.region) - REGION_ORDER.indexOf(b.region))
+      || (fieldRank[a.region + '|' + a.field] - fieldRank[b.region + '|' + b.field]) || (a._i - b._i));
     const mmdd = md(date).replace('.', '');
     rows.forEach((r, i) => { r.no = String(i + 1).padStart(2, '0'); r.id = `${mmdd}-${r.no}`; });
     const regions = REGION_ORDER.map((name) => {
@@ -283,7 +293,7 @@
       format: 'weekly', date: md(date), day: DAY[dd.getUTCDay()], data_date: md(etDate()),
       week_label: meta.week_label || `${dd.getUTCMonth() + 1}월 ${Math.ceil(dd.getUTCDate() / 7)}째주`,
       title: meta.title || (rows.length >= 12 ? '이번 주 급여 공개 채용공고' : '이번 주 주요 채용공고'), count: rows.length,
-      regions, highlights, jobs: rows.map(({ _id, reason, ...r }) => r),
+      regions, highlights, jobs: rows.map(({ _id, _i, reason, ...r }) => r),
       find_text: meta.find_text || "공고 링크는 스토리 하이라이트 '이번 주 공고'에서 번호로 찾을 수 있어요",
       hook: meta.hook || '', tags: meta.tags || [],
     };
