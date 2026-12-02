@@ -413,7 +413,7 @@ function planInfoPage(ctx, b, size) {
     const LHg = Math.round(size * 1.72);
     arr(b.body).slice(0, 4).forEach((para) => {
       const lines = wrapRich(ctx, para, CW - 34, size, 500, 700, 5);
-      add(lines.length * LHg + 40, (yy) => {
+      add(lines.length * LHg + 40 + (b._sp || 0), (yy) => {
         ctx.fillStyle = b.accent || INFO_ACCENT; ctx.beginPath(); ctx.arc(PX + 5, yy + LHg / 2, 5, 0, Math.PI * 2); ctx.fill();
         lines.forEach((l, i) => drawRich(ctx, l, PX + 34, yy + i * LHg, LHg, size, 500, C.sub, 700, b.accent || INFO_ACCENT));
       });
@@ -462,7 +462,7 @@ function planTablePage(ctx, b, scale) {
     const delta = clean(r.delta);
     const rightH = Math.round(vs * 1.15) + (delta ? normalLH(28) + 4 : 0);
     const rowH = Math.max(leftH, rightH);
-    const pad = Math.round((G ? 26 : 22) * scale);
+    const pad = Math.round((G ? 26 : 22) * scale + (G ? (b._sp || 0) / 2 : 0));
     add(rowH + pad * 2 + 1, (yy) => {
       ctx.fillStyle = C.line; ctx.fillRect(PX, yy, CW, 1);
       const top = yy + 1 + pad;
@@ -516,6 +516,8 @@ function drawInfoFooter(ctx, b) {
     ctx.fillText(tag + ' · ' + (clean(b.foot_label) || '정보'), W - PX, baseline(footTop, normalLH(30), 26)); ctx.textAlign = 'left'; }
   return footTop - (fn ? 46 : 0);
 }
+// 가이드 장은 아래 남는 여백의 절반을 줄·문단 사이에 나눠 쓴다(장 아래가 비어 보이지 않게).
+const spreadOf = (left, n) => (n > 0 && left > 0 ? Math.min(Math.floor(left * 0.5 / n), 90) : 0);
 function drawTablePage(ctx, b) {
   ctx.fillStyle = C.white; ctx.fillRect(0, 0, W, H);
   drawKicker(ctx, b, 30);
@@ -527,7 +529,9 @@ function drawTablePage(ctx, b) {
   }
   const limit = drawInfoFooter(ctx, b) - 30;
   let plan;
-  for (const sc of [1, 0.94, 0.88, 0.82]) { plan = planTablePage(ctx, b, sc); if (plan.end <= limit) break; }
+  let sc0 = 1;
+  for (const sc of [1, 0.94, 0.88, 0.82]) { sc0 = sc; plan = planTablePage(ctx, b, sc); if (plan.end <= limit) break; }
+  if (b.style === 'guide') { const sp = spreadOf(limit - plan.end, (b.rows || []).length); if (sp) plan = planTablePage(ctx, { ...b, _sp: sp }, sc0); }
   plan.ops.forEach((o) => o.fn(o.y));
 }
 function drawInfoPage(ctx, b) {
@@ -541,7 +545,9 @@ function drawInfoPage(ctx, b) {
   }
   const limit = drawInfoFooter(ctx, b) - 30;
   let plan;
-  for (const size of (b.style === 'guide' ? [34, 32, 30] : [40, 37, 34])) { plan = planInfoPage(ctx, b, size); if (plan.end <= limit) break; }
+  let size0 = 40;
+  for (const size of (b.style === 'guide' ? [34, 32, 30] : [40, 37, 34])) { size0 = size; plan = planInfoPage(ctx, b, size); if (plan.end <= limit) break; }
+  if (b.style === 'guide') { const sp = spreadOf(limit - plan.end, arr(b.body).slice(0, 4).length); if (sp) plan = planInfoPage(ctx, { ...b, _sp: sp }, size0); }
   plan.ops.forEach((o) => o.fn(o.y));
 }
 function drawInfoEnd(ctx, b) {
@@ -1041,7 +1047,7 @@ function planChecklist(ctx, b) {
   y += 44;
   arr(b.items).forEach((it) => {
     const lines = wrapRich(ctx, it, CW - CK.textX, CK.size, 500, 700, 9);
-    add(lines.length * CK.lh + CK.gap, (yy) => {
+    add(lines.length * CK.lh + CK.gap + (b._sp || 0), (yy) => {
       rrect(ctx, PX, yy + (CK.lh - CK.box) / 2, CK.box, CK.box, 10); ctx.strokeStyle = GUIDE.accent; ctx.lineWidth = 3.5; ctx.stroke();
       lines.forEach((l, i) => drawRich(ctx, l, PX + CK.textX, yy + i * CK.lh, CK.lh, CK.size, 500, C.ink, 700, GUIDE.accent));
     });
@@ -1053,8 +1059,11 @@ function drawGuideChecklist(ctx, b) {
   drawKicker(ctx, { kicker: clean(b.kicker) || '체크리스트', accent: GUIDE.accent }, 30);
   pageIdx(ctx, b, 28);
   const fb = { ...b, foot_label: '가이드', foot_note: b.foot_note || (clean(b.as_of) ? `${clean(b.as_of)} 기준이에요. 개인 상황은 해당 기관이나 전문가에게 확인하세요.` : '개인 상황은 해당 기관이나 전문가에게 확인하세요.') };
-  drawInfoFooter(ctx, fb);
-  planChecklist(ctx, b).ops.forEach((o) => o.fn(o.y));
+  const limit = drawInfoFooter(ctx, fb) - 30;
+  let plan = planChecklist(ctx, b);
+  const sp = spreadOf(limit - plan.end, arr(b.items).length);
+  if (sp) plan = planChecklist(ctx, { ...b, _sp: sp });
+  plan.ops.forEach((o) => o.fn(o.y));
 }
 
 // ── 새 형식 검수 ──
