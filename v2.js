@@ -1044,7 +1044,8 @@ function planChecklist(ctx, b) {
   setFont(ctx, 700, 64, -0.035);
   const hl = wrap(ctx, clean(b.head) || '이것만 확인하세요', CW, 2);
   add(hl.length * 80, (yy) => hl.forEach((l, i) => text(ctx, l, PX, yy + i * 80, 80, 700, 64, C.ink, -0.035)));
-  y += 44;
+  // 내지와 같이 제목 아래 선을 긋고 항목을 내려서 시작한다
+  y += 44; add(1, (yy) => { ctx.fillStyle = C.line; ctx.fillRect(PX, yy, CW, 1); }); y += 56;
   arr(b.items).forEach((it) => {
     const lines = wrapRich(ctx, it, CW - CK.textX, CK.size, 500, 700, 9);
     add(lines.length * CK.lh + CK.gap + (b._sp || 0), (yy) => {
