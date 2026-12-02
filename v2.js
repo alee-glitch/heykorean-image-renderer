@@ -105,6 +105,40 @@ function rrect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
+// 강조 표시: 글 안의 **…** 를 굵게, 강조색으로 그린다. 가이드 장에서만 쓴다.
+function parseRich(t) {
+  const segs = []; const re = /\*\*([^*]+)\*\*/g; let last = 0, m; const str = String(t || '');
+  while ((m = re.exec(str))) { if (m.index > last) segs.push({ t: str.slice(last, m.index), b: false }); segs.push({ t: m[1], b: true }); last = re.lastIndex; }
+  if (last < str.length) segs.push({ t: str.slice(last), b: false });
+  return segs;
+}
+const plainRich = (t) => parseRich(t).map((x) => x.t).join('');
+// 조각 단위로 줄을 나눈다. 반환: 줄마다 [{ t, b }]
+function wrapRich(ctx, t, maxW, size, w, wb, maxLines) {
+  const words = [];   // 단어 = 조각 배열. 공백에서 끊는다.
+  let cur = [];
+  parseRich(t).forEach((sg) => sg.t.split(/( )/).forEach((p) => {
+    if (p === ' ') { if (cur.length) words.push(cur); cur = []; } else if (p) cur.push({ t: p, b: sg.b });
+  }));
+  if (cur.length) words.push(cur);
+  const wOf = (pieces) => pieces.reduce((a, pc) => { setFont(ctx, pc.b ? wb : w, size); return a + ctx.measureText(pc.t).width; }, 0);
+  setFont(ctx, w, size); const sp = ctx.measureText(' ').width;
+  const lines = []; let line = [], lw = 0;
+  words.forEach((wd) => {
+    const ww = wOf(wd);
+    if (line.length && lw + sp + ww > maxW) { lines.push(line); line = []; lw = 0; }
+    if (line.length) { line.push({ t: ' ', b: false }); lw += sp; }
+    line.push(...wd); lw += ww;
+  });
+  if (line.length) lines.push(line);
+  return maxLines ? lines.slice(0, maxLines) : lines;
+}
+function drawRich(ctx, line, x, top, lineH, size, w, color, wb, accent) {
+  let cx = x; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const by = baseline(top, lineH, size);
+  line.forEach((pc) => { setFont(ctx, pc.b ? wb : w, size); ctx.fillStyle = pc.b ? accent : color; ctx.fillText(pc.t, cx, by); cx += ctx.measureText(pc.t).width; });
+}
+
 // ── 로고 ──
 const logoCache = new Map();
 async function fetchLogo(url) {
@@ -368,10 +402,24 @@ function planInfoPage(ctx, b, size) {
   const ops = []; let y = PT + 84 + 40;
   const add = (h, fn) => { ops.push({ y, fn }); y += h; };
   const head = clean(b.head);
-  setFont(ctx, 700, 68, -0.035);
+  const G = b.style === 'guide';
+  const hs = G ? 62 : 68, hLH = G ? 80 : 84;
+  setFont(ctx, 700, hs, -0.035);
   const hl = wrap(ctx, head, CW, 3);
-  add(hl.length * 84, (yy) => hl.forEach((l, i) => text(ctx, l, PX, yy + i * 84, 84, 700, 68, C.ink, -0.035)));
+  add(hl.length * hLH, (yy) => hl.forEach((l, i) => text(ctx, l, PX, yy + i * hLH, hLH, 700, hs, C.ink, -0.035)));
   y += 44; add(1, (yy) => { ctx.fillStyle = C.line; ctx.fillRect(PX, yy, CW, 1); }); y += 44;
+  if (G) {
+    // 가이드 본문: 글자를 줄이고 행간을 넓힌다. **…** 는 강조색.
+    const LHg = Math.round(size * 1.72);
+    arr(b.body).slice(0, 4).forEach((para) => {
+      const lines = wrapRich(ctx, para, CW - 34, size, 500, 700, 5);
+      add(lines.length * LHg + 40, (yy) => {
+        ctx.fillStyle = b.accent || INFO_ACCENT; ctx.beginPath(); ctx.arc(PX + 5, yy + LHg / 2, 5, 0, Math.PI * 2); ctx.fill();
+        lines.forEach((l, i) => drawRich(ctx, l, PX + 34, yy + i * LHg, LHg, size, 500, C.sub, 700, b.accent || INFO_ACCENT));
+      });
+    });
+    return { ops, end: y };
+  }
   const LH = Math.round(size * 1.55);
   arr(b.body).slice(0, 4).forEach((para) => {
     setFont(ctx, 500, size);
@@ -397,7 +445,8 @@ function planTablePage(ctx, b, scale) {
   if (lead) { y += 18; add(normalLH(32), (yy) => text(ctx, lead, PX, yy, normalLH(32), 500, 32, C.gray)); }
   y += Math.round(36 * scale);
   const labW = CW - TBL.valueW - TBL.gap;
-  const ls = Math.round(37 * scale), lLH = Math.round(ls * 1.3), vs = Math.round(64 * scale), ss = Math.round(28 * scale);
+  const G = b.style === 'guide';
+  const ls = Math.round((G ? 33 : 37) * scale), lLH = Math.round(ls * (G ? 1.4 : 1.3)), vs = Math.round((G ? 54 : 64) * scale), ss = Math.round((G ? 26 : 28) * scale);
   let lastGroup = null;
   (Array.isArray(b.rows) ? b.rows : []).forEach((r, idx) => {
     const g = clean(r.group);
@@ -413,13 +462,13 @@ function planTablePage(ctx, b, scale) {
     const delta = clean(r.delta);
     const rightH = Math.round(vs * 1.15) + (delta ? normalLH(28) + 4 : 0);
     const rowH = Math.max(leftH, rightH);
-    const pad = Math.round(22 * scale);
+    const pad = Math.round((G ? 26 : 22) * scale);
     add(rowH + pad * 2 + 1, (yy) => {
       ctx.fillStyle = C.line; ctx.fillRect(PX, yy, CW, 1);
       const top = yy + 1 + pad;
       ll.forEach((l, i) => text(ctx, l, PX, top + i * lLH, lLH, 600, ls, C.ink, -0.02));
       if (sub) text(ctx, sub, PX, top + ll.length * lLH + 6, normalLH(ss), 500, ss, C.gray);
-      setFont(ctx, 700, vs, -0.03); ctx.fillStyle = C.ink; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+      setFont(ctx, 700, vs, -0.03); ctx.fillStyle = r.em ? (b.accent || INFO_ACCENT) : C.ink; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
       ctx.fillText(clean(r.value), W - PX, baseline(top, Math.round(vs * 1.15), vs));
       if (delta) { setFont(ctx, 700, 28); ctx.fillStyle = /^\+/.test(delta) ? (b.accent || INFO_ACCENT) : C.gray;
         ctx.fillText(delta, W - PX, baseline(top + Math.round(vs * 1.15) + 4, normalLH(28), 28)); }
@@ -430,15 +479,16 @@ function planTablePage(ctx, b, scale) {
   const note = b.note && (clean(b.note.text) || clean(b.note.tag)) ? b.note : null;
   if (note) {
     y += Math.round(36 * scale);
-    setFont(ctx, 500, 32);
-    const nl = wrap(ctx, clean(note.text), CW - 64, 3);
+    const ns = G ? 30 : 32, nLH = G ? 50 : 48;
+    setFont(ctx, 500, ns);
+    const nl = G ? wrapRich(ctx, note.text, CW - 64, ns, 500, 700, 3) : wrap(ctx, clean(note.text), CW - 64, 3);
     const tagH = clean(note.tag) ? normalLH(28) + 12 : 0;
-    const boxH = 32 * 2 + tagH + nl.length * 48;
+    const boxH = 32 * 2 + tagH + nl.length * nLH;
     add(boxH, (yy) => {
-      rrect(ctx, PX, yy, CW, boxH, 24); ctx.fillStyle = '#F2F4F6'; ctx.fill();
+      rrect(ctx, PX, yy, CW, boxH, 24); ctx.fillStyle = G ? '#EAF7F0' : '#F2F4F6'; ctx.fill();
       let ty = yy + 32;
-      if (tagH) { text(ctx, clean(note.tag), PX + 32, ty, normalLH(28), 700, 28, C.sub); ty += tagH; }
-      nl.forEach((l, i) => text(ctx, l, PX + 32, ty + i * 48, 48, 500, 32, C.sub));
+      if (tagH) { text(ctx, clean(note.tag), PX + 32, ty, normalLH(28), 700, 28, G ? (b.accent || INFO_ACCENT) : C.sub); ty += tagH; }
+      nl.forEach((l, i) => G ? drawRich(ctx, l, PX + 32, ty + i * nLH, nLH, ns, 500, C.sub, 700, b.accent || INFO_ACCENT) : text(ctx, l, PX + 32, ty + i * nLH, nLH, 500, ns, C.sub));
     });
   }
   return { ops, end: y };
@@ -491,7 +541,7 @@ function drawInfoPage(ctx, b) {
   }
   const limit = drawInfoFooter(ctx, b) - 30;
   let plan;
-  for (const size of [40, 37, 34]) { plan = planInfoPage(ctx, b, size); if (plan.end <= limit) break; }
+  for (const size of (b.style === 'guide' ? [34, 32, 30] : [40, 37, 34])) { plan = planInfoPage(ctx, b, size); if (plan.end <= limit) break; }
   plan.ops.forEach((o) => o.fn(o.y));
 }
 function drawInfoEnd(ctx, b) {
@@ -980,8 +1030,8 @@ function drawGuideCover(ctx, b) {
   if (sub) { setFont(ctx, 500, 40); wrap(ctx, sub, CW, 2).forEach((l, i) => text(ctx, l, PX, top1 + LH * 2 + 44 + i * 58, 58, 500, 40, C.sub)); }
   text(ctx, clean(b.brand || '헤이코리안 구인구직'), PX, 1230, normalLH(30), 600, 30, C.gray);
 }
-const guideAsInfo = (b) => ({ ...b, type: 'info_page', accent: GUIDE.accent, foot_label: '가이드' });
-const CK = { size: 42, lh: 60, box: 44, gap: 40, textX: 76 };
+const guideAsInfo = (b) => ({ ...b, type: 'info_page', style: 'guide', accent: GUIDE.accent, foot_label: '가이드' });
+const CK = { size: 36, lh: 58, box: 40, gap: 34, textX: 68 };
 function planChecklist(ctx, b) {
   const ops = []; let y = PT + 84 + 36;
   const add = (h, fn) => { ops.push({ y, fn }); y += h; };
@@ -990,11 +1040,10 @@ function planChecklist(ctx, b) {
   add(hl.length * 80, (yy) => hl.forEach((l, i) => text(ctx, l, PX, yy + i * 80, 80, 700, 64, C.ink, -0.035)));
   y += 44;
   arr(b.items).forEach((it) => {
-    setFont(ctx, 500, CK.size);
-    const lines = wrap(ctx, it, CW - CK.textX, 9);
+    const lines = wrapRich(ctx, it, CW - CK.textX, CK.size, 500, 700, 9);
     add(lines.length * CK.lh + CK.gap, (yy) => {
       rrect(ctx, PX, yy + (CK.lh - CK.box) / 2, CK.box, CK.box, 10); ctx.strokeStyle = GUIDE.accent; ctx.lineWidth = 3.5; ctx.stroke();
-      lines.forEach((l, i) => text(ctx, l, PX + CK.textX, yy + i * CK.lh, CK.lh, 500, CK.size, C.ink));
+      lines.forEach((l, i) => drawRich(ctx, l, PX + CK.textX, yy + i * CK.lh, CK.lh, CK.size, 500, C.ink, 700, GUIDE.accent));
     });
   });
   return { ops, end: y };
@@ -1076,7 +1125,7 @@ function checkNewCard(b, issues, px, over, need) {
   } else if (b.type === 'guide_checklist') {
     const items = arr(b.items);
     need('items', items.length >= 3 && items.length <= 7, `체크 항목은 3~7개예요. 지금 ${items.length}개예요.`);
-    items.forEach((t, i) => { if (px(t, 500, CK.size) > (CW - CK.textX) * 2 - 20) issues.push({ field: `items[${i}]`, problem: 'too_long', detail: '체크 항목이 두 줄을 넘어요.' }); });
+    items.forEach((t, i) => { if (px(plainRich(t), 600, CK.size) > (CW - CK.textX) * 2 - 20) issues.push({ field: `items[${i}]`, problem: 'too_long', detail: '체크 항목이 두 줄을 넘어요.' }); });
     if (clean(b.head) && px(b.head, 700, 64, -0.035) > CW * 2) issues.push({ field: 'head', problem: 'too_long', detail: '제목이 두 줄을 넘어요.' });
     if (!issues.length && planChecklist(ctx, b).end > foot - 46 - 30) issues.push({ field: 'items', problem: 'overflow', detail: '체크리스트가 장을 넘어요. 항목을 줄여요.' });
   } else return false;
