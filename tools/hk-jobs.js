@@ -241,7 +241,7 @@
 
   // ── 주간 공고 모음 (월요일) ──
   // cards: [{ id, role, field?, reason? }]  — 원문을 읽고 쓴 직무명(필수), 직군(선택), 눈여겨볼 이유(선택, 2곳까지)
-  // meta:  { date: 'YYYY-MM-DD'(게시 예정일, 뉴욕), week_label?, title?, find_text?, caption?, stories?: [{ no, text, link }], webhook?, dry? }
+  // meta:  { date: 'YYYY-MM-DD'(게시 예정일, 뉴욕), week_label?, title?, find_text?, end_head?, caption?, stories?: [{ no, text, link }], webhook?, dry? }
   //        caption, stories 는 받은 그대로 묶음 JSON 에 넣는다(n8n 이 캡션·스토리 시안에 쓴다).
   // 규칙은 기존 judge·payOf 를 그대로 쓴다. 급여는 "/년", "/시간" 표기로 바꾼다. 결과는 렌더 서버 format "weekly" 입력이다.
   const REGION_OF = (st) => (['NY', 'NJ'].includes(st) ? '뉴욕·뉴저지' : st === 'GA' ? '조지아'
@@ -300,7 +300,8 @@
       week_label: meta.week_label || `${dd.getUTCMonth() + 1}월 ${Math.ceil(dd.getUTCDate() / 7)}째주`,
       title: meta.title || (rows.length >= 12 ? '이번 주 급여 공개 채용공고' : '이번 주 주요 채용공고'), count: rows.length,
       regions, highlights, jobs: rows.map(({ _id, _i, reason, ...r }) => r),
-      find_text: meta.find_text || "공고 링크는 스토리 하이라이트 '이번 주 공고'에서 번호로 찾을 수 있어요",
+      find_text: meta.find_text || '회사명으로 헤이코리안 구인구직에서 검색하면 공고를 찾을 수 있어요',
+      end_head: meta.end_head || '검색해 보세요',
       hook: meta.hook || '', tags: meta.tags || [],
       ...(meta.caption != null ? { caption: meta.caption } : {}),
       ...(Array.isArray(meta.stories) ? { stories: meta.stories } : {}),
@@ -313,6 +314,6 @@
     return { sent: res.ok, status: res.status, count: rows.length, rejected };
   };
 
-  HK.version = '2026-11-30';
+  HK.version = '2026-12-12';
   return 'HK ready';
 })();
