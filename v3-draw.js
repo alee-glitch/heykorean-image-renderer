@@ -109,27 +109,81 @@ function drawLine(ctx, line, x, top, lh, size, w, color, opt = {}) {
   return cx;
 }
 // 문단 하나: 크기를 줄여 가며 maxLines 안에 넣는다. 못 넣으면 issue.
+// ── 직접 편집 값 (스튜디오) ──
+// 색은 스튜디오 HKEdit 팔레트와 같은 이름·값 (어두운 바탕 / 밝은 바탕)
+const ED_COLORS = { white: ['#FFFFFF', '#FFFFFF'], ink: ['#191F28', '#191F28'], blue: ['#4DB8FF', '#0096FA'], sky: ['#7CC8FF', '#3FA9F5'], navy: ['#0B2540', '#0B2540'], gray: ['#B0B8C1', '#6B7684'] };
+const ED_WEIGHTS = [300, 400, 500, 600, 700, 800];
+const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+// card.ed[field] 를 안전한 값만 남겨 돌려준다. 없으면 null (그러면 예전과 똑같이 그린다)
+function edOf(c, field) {
+  const e = c && c.ed && typeof c.ed === 'object' ? c.ed[field] : null;
+  if (!e || typeof e !== 'object') return null;
+  const o = {};
+  const dx = num(e.dx, -W, W), dy = num(e.dy, -H, H), size = num(e.size, 16, 200), w = num(e.w, 120, CW);
+  if (dx) o.dx = Math.round(dx); if (dy) o.dy = Math.round(dy);
+  if (size) o.size = Math.round(size); if (w) o.w = Math.round(w);
+  if (ED_WEIGHTS.includes(Number(e.weight))) o.weight = Number(e.weight);
+  if (ED_COLORS[e.color]) o.color = e.color;
+  if (e.align === 'center' || e.align === 'right' || e.align === 'left') o.align = e.align;
+  return Object.keys(o).length ? o : null;
+}
+const isLight = (col) => /^#fff/i.test(col) || /^rgba?\(\s*255\s*,\s*255\s*,\s*255/.test(col);
+function edColor(e, col) { return e && e.color ? ED_COLORS[e.color][isLight(col) ? 0 : 1] : col; }
+// 스튜디오가 고를 수 있게 그린 자리를 남긴다 (c._boxes). PNG 에는 아무 영향이 없다.
+function box(c, key, x, y, w, h, extra) { if (c) (c._boxes = c._boxes || []).push(Object.assign({ key, x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) }, extra || {})); }
+
+// 문단 하나: 크기를 줄여 가며 maxLines 안에 넣는다. 못 넣으면 issue.
+// 직접 편집으로 글자 크기를 정했으면 줄이지 않는다(그 크기로 넘치면 issue 로 알려 준다).
 function fitPara(ctx, c, field, t, { size, min, w, maxW, maxLines, lhr = 1.3, opt = {} }) {
+  const e = edOf(c, field);
+  if (e && e.size) { size = e.size; min = e.size; }
+  if (e && e.weight) w = e.weight;
+  if (e && e.w) maxW = e.w;
   let sz = size, lines;
   for (; ; sz -= 2) {
     lines = layout(ctx, t, sz, w, maxW, opt);
     if (lines.length <= maxLines || sz - 2 < min) break;
   }
   if (lines.length > maxLines) issue(c, field, 'too_long', `${maxLines}줄을 넘어요. 글을 줄여 주세요.`);
-  return { lines, size: sz, lh: Math.round(sz * lhr), h: lines.length * Math.round(sz * lhr) };
+  const p = { lines, size: sz, lh: Math.round(sz * lhr), h: lines.length * Math.round(sz * lhr) };
+  if (c) Object.defineProperties(p, { c: { value: c }, field: { value: field }, ed: { value: e }, ew: { value: w }, maxW: { value: maxW }, opt: { value: opt } });
+  return p;
 }
-function drawPara(ctx, p, x, top, w, color, opt) { p.lines.forEach((l, i) => drawLine(ctx, l, x, top + i * p.lh, p.lh, p.size, w, color, opt)); return top + p.h; }
+// 직접 편집: 굵기·색·정렬·위치는 그 문단에만. 다음 요소 자리는 옮기지 않는다(dy 만큼 같이 밀리지 않게).
+function drawPara(ctx, p, x, top, w, color, opt) {
+  const e = p.ed;
+  if (!e) {
+    p.lines.forEach((l, i) => drawLine(ctx, l, x, top + i * p.lh, p.lh, p.size, w, color, opt));
+    if (p.c) box(p.c, p.field, x, top, Math.max(0, ...p.lines.map((l) => lineWidth(ctx, l, p.size, w, opt || {}))), p.h, { maxW: p.maxW });
+    return top + p.h;
+  }
+  const ww = e.weight || w, col = edColor(e, color), x0 = x + (e.dx || 0), y0 = top + (e.dy || 0);
+  let bw = 0;
+  p.lines.forEach((l, i) => {
+    const lw = lineWidth(ctx, l, p.size, ww, opt || {}); bw = Math.max(bw, lw);
+    const off = e.align === 'center' ? (p.maxW - lw) / 2 : e.align === 'right' ? p.maxW - lw : 0;
+    drawLine(ctx, l, x0 + off, y0 + i * p.lh, p.lh, p.size, ww, col, opt);
+  });
+  box(p.c, p.field, x0 + (e.align === 'center' ? (p.maxW - bw) / 2 : e.align === 'right' ? p.maxW - bw : 0), y0, bw, p.h, { maxW: p.maxW, ed: true });
+  if (x0 < 0 || y0 < 0 || x0 + (e.align ? p.maxW : bw) > W || y0 + p.h > H) issue(p.c, p.field, 'out_of_frame', '글이 카드 밖으로 나가요. 위치를 다시 잡아 주세요.');
+  return top + p.h;
+}
 function issue(c, field, problem, detail) { (c._issues = c._issues || []).push({ field, problem, detail }); }
 
 
 // ── 사진 ──
 const loadPhoto = (src) => (src && typeof src === 'string' ? env.loadPhoto(src) : Promise.resolve(null));
 // 사진을 상자에 꽉 채운다(잘라서). fy = 세로 초점 0~100
-function drawCover(ctx, img, x, y, w, h, fx = 50, fy = 50) {
-  const r = Math.max(w / img.width, h / img.height);
+function drawCover(ctx, img, x, y, w, h, fx = 50, fy = 50, zoom) {
+  const z = num(zoom, 100, 300);
+  const r = Math.max(w / img.width, h / img.height) * (z ? z / 100 : 1);
   const sw = w / r, sh = h / r;
   const sx = (img.width - sw) * (fx / 100), sy = (img.height - sh) * (fy / 100);
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+function photoAt(ctx, c, img, x, y, w, h) {
+  drawCover(ctx, img, x, y, w, h, c.photo_x, c.photo_y, c.photo_zoom);
+  box(c, 'photo', x, y, w, h, { iw: img.width, ih: img.height });
 }
 // 사진 위 글: 하단 그라데이션(0→60%)만
 function bottomFade(ctx, from = 0.42) {
@@ -162,10 +216,10 @@ async function drawCoverCard(ctx, c, dry) {
   if (variant === 'photo' && !c.photo) issue(c, 'photo', 'missing', '사진 커버는 photo 가 필요해요.');
   const dark = variant !== 'tint';
   ctx.fillStyle = variant === 'tint' ? (TINT[c.axis] || TINT.region) : COL.black; ctx.fillRect(0, 0, W, H);
-  if (variant === 'photo' && img) { drawCover(ctx, img, 0, 0, W, H, c.photo_x, c.photo_y); bottomFade(ctx, 0.38); }
+  if (variant === 'photo' && img) { photoAt(ctx, c, img, 0, 0, W, H); bottomFade(ctx, 0.38); }
   if (variant === 'tint' && c.photo) {
     // 비대칭: 사진을 오른쪽 위에 걸치고, 글은 왼쪽 아래
-    if (img) drawCover(ctx, img, 440, 0, W - 440, 700, c.photo_x, c.photo_y);
+    if (img) photoAt(ctx, c, img, 440, 0, W - 440, 700);
   }
   const ink = dark ? '#FFFFFF' : COL.ink, soft = dark ? 'rgba(255,255,255,0.82)' : COL.sub;
   // 위 가장자리: 시리즈명(왼쪽), 워드마크(오른쪽, 커버에만)
@@ -202,7 +256,7 @@ async function drawHook(ctx, c, dry) {
   const img = dry ? null : await loadPhoto(c.photo);
   const dark = !!c.photo;
   ctx.fillStyle = dark ? COL.black : COL.bg; ctx.fillRect(0, 0, W, H);
-  if (img) { drawCover(ctx, img, 0, 0, W, H, c.photo_x, c.photo_y); bottomFade(ctx, 0.35); }
+  if (img) { photoAt(ctx, c, img, 0, 0, W, H); bottomFade(ctx, 0.35); }
   drawMeta(ctx, c, dark);
   const ink = dark ? '#FFFFFF' : COL.ink, sub = dark ? 'rgba(255,255,255,0.85)' : COL.sub;
   const xl = c.size === 'xl';
@@ -246,11 +300,13 @@ async function drawList(ctx, c) {
   if (s(c.head)) {
     // 제목은 글 길이만큼만 덮는 검정 직각 상자
     const hp = fitPara(ctx, c, 'head', c.head, { size: 46, min: 36, w: 800, maxW: CW - 44, maxLines: 2, lhr: 1.3 });
+    const he = hp.ed || {}, hw = he.weight || 800, hx = PX + (he.dx || 0), hy = y + (he.dy || 0); let hbw = 0;
     hp.lines.forEach((l, i) => {
-      const lw = lineWidth(ctx, l, hp.size, 800);
-      ctx.fillStyle = COL.ink; ctx.fillRect(PX, y + i * (hp.lh + 8), lw + 44, hp.lh + 8);
-      drawLine(ctx, l, PX + 22, y + i * (hp.lh + 8) + 4, hp.lh, hp.size, 800, '#FFFFFF', { accent: '#7CC8FF' });
+      const lw = lineWidth(ctx, l, hp.size, hw); hbw = Math.max(hbw, lw + 44);
+      ctx.fillStyle = COL.ink; ctx.fillRect(hx, hy + i * (hp.lh + 8), lw + 44, hp.lh + 8);
+      drawLine(ctx, l, hx + 22, hy + i * (hp.lh + 8) + 4, hp.lh, hp.size, hw, edColor(hp.ed, '#FFFFFF'), { accent: '#7CC8FF' });
     });
+    box(c, 'head', hx, hy, hbw, hp.lines.length * (hp.lh + 8), { maxW: hp.maxW, ed: !!hp.ed });
     y += hp.lines.length * (hp.lh + 8) + 72;
   }
   const n = items.length;
@@ -275,7 +331,7 @@ async function drawQuote(ctx, c, dry) {
   const img = dry ? null : await loadPhoto(c.photo);
   ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, W, H); drawMeta(ctx, c);
   const photoH = c.photo ? 430 : 0;
-  if (img) drawCover(ctx, img, 0, H - photoH, W, photoH, c.photo_x, c.photo_y);
+  if (img) photoAt(ctx, c, img, 0, H - photoH, W, photoH);
   let y = TOP + 60;
   if (s(c.label)) { const lp = fitPara(ctx, c, 'label', c.label, { size: 72, min: 52, w: 300, maxW: CW, maxLines: 1 }); y = drawPara(ctx, lp, PX, y, 300, COL.ink) + 40; }
   const q = s(c.quote); if (!q) issue(c, 'quote', 'missing', '인용할 영어 원문이 없어요.');
@@ -306,7 +362,7 @@ async function drawEvidence(ctx, c, dry) {
   if (c.photo) {
     const right = c.side === 'right';
     const x = right ? 160 : 0, w = W - 160, y = 120, h = 700;
-    if (img) drawCover(ctx, img, x, y, w, h, c.photo_x, c.photo_y);
+    if (img) photoAt(ctx, c, img, x, y, w, h);
     else { ctx.fillStyle = '#D9D4CA'; ctx.fillRect(x, y, w, h); }
     if (s(c.tag)) {  // 위치·출처 태그: 검정 직각 상자
       setFont(ctx, 600, 26); const tw = ctx.measureText(s(c.tag)).width + 32;
@@ -434,8 +490,7 @@ async function drawCta(ctx, c) {
   setFont(ctx, 800, 30); ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.fillText('HK', PX + 76, pcY + 86); ctx.textAlign = 'left';
   setFont(ctx, 700, 32); ctx.fillStyle = COL.ink; ctx.fillText(HANDLE, PX + 144, pcY + 66);
   setFont(ctx, 400, 25); ctx.fillStyle = COL.sub; ctx.fillText(s(c.profile_sub) || '미국 한인 채용공고 · 월 화 목', PX + 144, pcY + 106);
-  const bw = 136; ctx.fillStyle = COL.accent; ctx.fillRect(PX + CW - 32 - bw, pcY + 47, bw, 56);
-  setFont(ctx, 700, 26); ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.fillText('팔로우', PX + CW - 32 - bw / 2, pcY + 84); ctx.textAlign = 'left';
+  // 가짜 「팔로우」 버튼은 뺐다 (누를 수 없는 버튼처럼 보여서, 3차 리뷰 7-1)
   if (s(c.notice)) { setFont(ctx, 500, 24); ctx.fillStyle = COL.mute; ctx.fillText(s(c.notice), PX, H - 96 - 10); if (ctx.measureText(s(c.notice)).width > CW) issue(c, 'notice', 'too_long', '안내 문구가 한 줄을 넘어요.'); }
   drawProgress(ctx, c);
 }

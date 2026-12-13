@@ -99,6 +99,9 @@ async function renderV3(b) {
     if (!r.ok) throw Object.assign(new Error('카드 기준에 맞지 않아 그리지 않았어요'), { status: 422, issues: r.issues });
   }
   if (!TYPES.includes(b.type)) throw Object.assign(new Error('type 은 ' + TYPES.join(' | ')), { status: 400 });
+  // 스튜디오에서 한 장만 다시 렌더할 때(require_photo): 사진을 못 불러오면 사진 없는 카드로 바꿔 그리지 않고 멈춘다.
+  // (Pixabay 주소는 오래 지나면 열리지 않을 수 있다)
+  if (b.require_photo && b.photo && !(await loadPhoto(b.photo))) throw Object.assign(new Error('커버 사진을 불러오지 못해 그리지 않았어요. 사진을 바꿔 주세요.'), { status: 422, issues: [{ field: 'photo', problem: 'unreachable', detail: '사진 주소가 열리지 않아요.' }] });
   const canvas = createCanvas(W, H); const ctx = canvas.getContext('2d');
   await DRAW[b.type](ctx, { ...b }, false);
   return canvas.toBuffer('image/png');

@@ -52,3 +52,36 @@ test('photos/ 사진은 이름으로 쓴다', async () => {
   const buf = await v3.renderV3({ type: 'cover', variant: 'photo', photo: id, title: '이번 주 공고 **12곳**' });
   assert.strictEqual(buf.slice(1, 4).toString(), 'PNG');
 });
+
+// ── 직접 편집 값 (스튜디오, 2026-12-13) ──
+const D = require('../v3-draw');
+test('ed 가 없으면 예전과 같은 자리, ed 가 있으면 그 칸만 옮긴다', async () => {
+  const base = { type: 'text', label: '결론부터', head: '최저시급이 **$16.48**로 올라요', body: ['뉴저지 대부분 근로자가 대상이에요.', '1월 급여명세서를 확인하세요.'] };
+  const a = await v3.renderV3(base);
+  const b = await v3.renderV3({ ...base, ed: {} });
+  assert.ok(a.equals(b), '빈 ed 는 그림을 바꾸지 않는다');
+  const c = await v3.renderV3({ ...base, ed: { head: { dy: 120, size: 60, color: 'blue' } } });
+  assert.ok(!a.equals(c));
+});
+test('글자 크기를 직접 정해 넘치면 막는다 (자동으로 줄이지 않는다)', async () => {
+  const r = await v3.checkCard({ type: 'hook', text: '연봉은 같은데 실수령액이 다른 이유를 한 장에 정리했어요', ed: { text: { size: 190 } } });
+  assert.ok(probs(r).includes('too_long'));
+});
+test('카드 밖으로 옮기면 막는다', async () => {
+  const r = await v3.checkCard({ type: 'hook', text: '연봉은 같은데 **$3,000** 차이', ed: { text: { dx: 900 } } });
+  assert.ok(probs(r).includes('out_of_frame'));
+});
+test('이상한 ed 값은 무시한다', async () => {
+  const base = { type: 'hook', text: '연봉은 같은데 **$3,000** 차이' };
+  const a = await v3.renderV3(base);
+  const b = await v3.renderV3({ ...base, ed: { text: { color: 'red', weight: 950, align: 'justify', dx: 'x' } } });
+  assert.ok(a.equals(b));
+});
+test('마지막 장에 가짜 팔로우 버튼이 없다', () => {
+  assert.ok(!require('fs').readFileSync(require('path').join(__dirname, '..', 'v3-draw.js'), 'utf8').includes("fillText('팔로우'"));
+});
+test('그리기 코드는 node 전용 모듈 없이 돈다 (브라우저용)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'v3-draw.js'), 'utf8');
+  assert.ok(!/require\(/.test(src));
+  assert.strictEqual(typeof D, 'function');
+});
