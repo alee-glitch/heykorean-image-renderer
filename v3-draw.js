@@ -154,7 +154,7 @@ function drawPara(ctx, p, x, top, w, color, opt) {
   const e = p.ed;
   if (!e) {
     p.lines.forEach((l, i) => drawLine(ctx, l, x, top + i * p.lh, p.lh, p.size, w, color, opt));
-    if (p.c) box(p.c, p.field, x, top, Math.max(0, ...p.lines.map((l) => lineWidth(ctx, l, p.size, w, opt || {}))), p.h, { maxW: p.maxW });
+    if (p.c) box(p.c, p.field, x, top, Math.max(0, ...p.lines.map((l) => lineWidth(ctx, l, p.size, w, opt || {}))), p.h, { maxW: p.maxW, size: p.size, weight: w });
     return top + p.h;
   }
   const ww = e.weight || w, col = edColor(e, color), x0 = x + (e.dx || 0), y0 = top + (e.dy || 0);
@@ -164,7 +164,7 @@ function drawPara(ctx, p, x, top, w, color, opt) {
     const off = e.align === 'center' ? (p.maxW - lw) / 2 : e.align === 'right' ? p.maxW - lw : 0;
     drawLine(ctx, l, x0 + off, y0 + i * p.lh, p.lh, p.size, ww, col, opt);
   });
-  box(p.c, p.field, x0 + (e.align === 'center' ? (p.maxW - bw) / 2 : e.align === 'right' ? p.maxW - bw : 0), y0, bw, p.h, { maxW: p.maxW, ed: true });
+  box(p.c, p.field, x0 + (e.align === 'center' ? (p.maxW - bw) / 2 : e.align === 'right' ? p.maxW - bw : 0), y0, bw, p.h, { maxW: p.maxW, size: p.size, weight: ww, ed: true });
   if (x0 < 0 || y0 < 0 || x0 + (e.align ? p.maxW : bw) > W || y0 + p.h > H) issue(p.c, p.field, 'out_of_frame', '글이 카드 밖으로 나가요. 위치를 다시 잡아 주세요.');
   return top + p.h;
 }
@@ -306,7 +306,7 @@ async function drawList(ctx, c) {
       ctx.fillStyle = COL.ink; ctx.fillRect(hx, hy + i * (hp.lh + 8), lw + 44, hp.lh + 8);
       drawLine(ctx, l, hx + 22, hy + i * (hp.lh + 8) + 4, hp.lh, hp.size, hw, edColor(hp.ed, '#FFFFFF'), { accent: '#7CC8FF' });
     });
-    box(c, 'head', hx, hy, hbw, hp.lines.length * (hp.lh + 8), { maxW: hp.maxW, ed: !!hp.ed });
+    box(c, 'head', hx, hy, hbw, hp.lines.length * (hp.lh + 8), { maxW: hp.maxW, size: hp.size, weight: hw, ed: !!hp.ed });
     y += hp.lines.length * (hp.lh + 8) + 72;
   }
   const n = items.length;
