@@ -600,6 +600,12 @@ function planGuideV3(b) {
 }
 async function planBundleV3(b) {
   b = b || {};
+  // 커버 사진 자동 고르기: photo 가 없고 photo_query 가 있으면 Pexels 에서 고른다(안 되면 photos/ 사진)
+  let photoPick = null;
+  if (!b.photo && s(b.photo_query)) {
+    photoPick = await require('./pexels').pick({ query: b.photo_query, recent: b.recent_photos, allow_people: b.allow_people === true });
+    b = { ...b, photo: photoPick.ok ? photoPick.photo : photoPick.fallback || undefined };
+  }
   let plan;
   if (b.format === 'weekly') plan = planWeeklyV3(b);
   else if (b.format === 'news_single' || b.format === 'news') plan = planNewsV3(b);
@@ -624,8 +630,9 @@ async function planBundleV3(b) {
   const cover = cards[0];
   if (cover && cover.type === 'cover' && !cover.photo && cover.variant !== 'black') warnings.push({ field: 'cards[0]', problem: 'no_photo', detail: '커버에 주제와 직접 관련된 실제 사진을 넣는 게 기본이에요.' });
   if (cover && cover.photo && Array.isArray(b.recent_photos) && b.recent_photos.slice(-10).includes(cover.photo)) warnings.push({ field: 'cards[0].photo', problem: 'photo_repeat', detail: '최근 10개 커버와 같은 사진이에요.' });
+  if (photoPick && !photoPick.ok) warnings.push({ field: 'photo_query', problem: 'photo_fallback', detail: `Pexels 사진을 쓰지 못해 우리 사진으로 대신했어요: ${photoPick.reason}` });
   const ok = issues.length === 0;
-  return { ok, slides: total, issues, warnings, cards: ok ? cards : [] };
+  return { ok, slides: total, issues, warnings, photo_pick: photoPick || undefined, cards: ok ? cards : [] };
 }
 
 function attach(app) {
