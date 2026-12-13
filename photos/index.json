@@ -1,0 +1,464 @@
+[
+ {
+  "id": "greenwich-village-street-spring",
+  "category": "01_뉴욕_거리",
+  "description": "벽돌 건물과 고층 빌딩 사이 공유자전거 거치대가 이어진 동네 거리를 걷는 장면",
+  "tags": [
+   "거리",
+   "벽돌건물",
+   "공유자전거",
+   "맑은하늘",
+   "산책"
+  ],
+  "mood": "밝음",
+  "people": "조금"
+ },
+ {
+  "id": "manhattan-avenue-day",
+  "category": "01_뉴욕_거리",
+  "description": "해 좋은 날 고층 빌딩 사이 넓은 대로와 보도, 군데군데 남은 눈",
+  "tags": [
+   "대로",
+   "고층빌딩",
+   "보도",
+   "맑은날",
+   "도심"
+  ],
+  "mood": "밝음",
+  "people": "조금"
+ },
+ {
+  "id": "manhattan-residential-crosswalk",
+  "category": "01_뉴욕_거리",
+  "description": "가로수가 우거진 주택가 교차로의 횡단보도, 흐린 날 조용한 분위기",
+  "tags": [
+   "횡단보도",
+   "주택가",
+   "가로수",
+   "흐린날",
+   "교차로"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ },
+ {
+  "id": "sidewalk-walking-pov",
+  "category": "01_뉴욕_거리",
+  "description": "번화가 횡단보도와 보도를 걷는 1인칭 시점, 광고판과 노천 테이블이 지나감",
+  "tags": [
+   "걷는시점",
+   "번화가",
+   "횡단보도",
+   "광고판",
+   "인파"
+  ],
+  "mood": "역동",
+  "people": "많음"
+ },
+ {
+  "id": "west-village-cherry-lane-theatre-exterior",
+  "category": "01_뉴욕_거리",
+  "description": "빨간 차양이 달린 벽돌 극장 외관을 비추다 포스터로 다가가는 장면",
+  "tags": [
+   "극장",
+   "빨간차양",
+   "벽돌건물",
+   "포스터",
+   "골목"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ },
+ {
+  "id": "west-village-corner-bicycle",
+  "category": "01_뉴욕_거리",
+  "description": "비상계단이 달린 벽돌 건물 사이 한적한 골목 코너와 앙상한 가로수",
+  "tags": [
+   "골목",
+   "벽돌건물",
+   "비상계단",
+   "가로수",
+   "한적함"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ },
+ {
+  "id": "residential-sidewalk-people-walking",
+  "category": "01_뉴욕_거리",
+  "description": "초록 가로수 그늘 아래 인도를 걸어가는 사람들의 뒷모습",
+  "tags": [
+   "인도",
+   "가로수",
+   "걷는사람들",
+   "여름",
+   "햇살"
+  ],
+  "mood": "밝음",
+  "people": "많음"
+ },
+ {
+  "id": "tribeca-alley-skybridge",
+  "category": "01_뉴욕_거리",
+  "description": "붉은 벽돌 건물 사이 좁은 골목과 두 건물을 잇는 초록색 구름다리",
+  "tags": [
+   "골목",
+   "구름다리",
+   "벽돌건물",
+   "비상계단",
+   "한적함"
+  ],
+  "mood": "차분",
+  "people": "없음"
+ },
+ {
+  "id": "highrise-apartment-window-night",
+  "category": "02_뉴욕_스카이라인·야경",
+  "description": "통유리 너머 고층 빌딩 야경이 보이는 어두운 라운지 실내와 소파",
+  "tags": [
+   "실내",
+   "통유리창",
+   "야경",
+   "라운지",
+   "조명"
+  ],
+  "mood": "어두움",
+  "people": "조금"
+ },
+ {
+  "id": "manhattan-skyline-from-new-jersey",
+  "category": "02_뉴욕_스카이라인·야경",
+  "description": "강 건너 고층 빌딩 스카이라인과 강변 공원·도로를 높은 곳에서 본 낮 풍경",
+  "tags": [
+   "스카이라인",
+   "강",
+   "파란하늘",
+   "도로",
+   "전경"
+  ],
+  "mood": "밝음",
+  "people": "없음"
+ },
+ {
+  "id": "manhattan-highrise-night-overlook",
+  "category": "02_뉴욕_스카이라인·야경",
+  "description": "전망대 유리창 너머로 내려다본 고층 빌딩 야경, 유리 반사가 비침",
+  "tags": [
+   "야경",
+   "고층빌딩",
+   "내려다봄",
+   "도시불빛",
+   "유리반사"
+  ],
+  "mood": "어두움",
+  "people": "없음"
+ },
+ {
+  "id": "east-river-brooklyn-bridge-night",
+  "category": "02_뉴욕_스카이라인·야경",
+  "description": "강 건너 빌딩 불빛과 다리가 보이는 밤 강변 산책로",
+  "tags": [
+   "야경",
+   "강변",
+   "다리",
+   "산책로",
+   "불빛"
+  ],
+  "mood": "어두움",
+  "people": "없음"
+ },
+ {
+  "id": "central-park-skyline-from-observatory",
+  "category": "02_뉴욕_스카이라인·야경",
+  "description": "높은 곳에서 본 초고층 빌딩들과 그 뒤로 펼쳐진 큰 공원 녹지",
+  "tags": [
+   "스카이라인",
+   "초고층빌딩",
+   "공원녹지",
+   "맑은날",
+   "전망"
+  ],
+  "mood": "밝음",
+  "people": "없음"
+ },
+ {
+  "id": "hudson-river-jersey-city-skyline-sunset",
+  "category": "02_뉴욕_스카이라인·야경",
+  "description": "해 질 녘 육각 보도블럭 강변 광장과 강 건너 빌딩 실루엣",
+  "tags": [
+   "강변광장",
+   "노을",
+   "스카이라인",
+   "가로등",
+   "벤치"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ },
+ {
+  "id": "hudson-riverside-sunset-people",
+  "category": "02_뉴욕_스카이라인·야경",
+  "description": "강 건너 빌딩 사이로 지는 해와 반짝이는 물결, 앉아 있는 사람 실루엣",
+  "tags": [
+   "노을",
+   "해",
+   "강",
+   "빌딩실루엣",
+   "물결"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ },
+ {
+  "id": "rockefeller-rink-aerial-night",
+  "category": "03_뉴욕_랜드마크",
+  "description": "높은 빌딩에서 내려다본 밤 도심과 조명이 켜진 야외 아이스링크",
+  "tags": [
+   "아이스링크",
+   "야경",
+   "항공뷰",
+   "겨울",
+   "도시불빛"
+  ],
+  "mood": "어두움",
+  "people": "조금"
+ },
+ {
+  "id": "bryant-park-winter-village-day",
+  "category": "03_뉴욕_랜드마크",
+  "description": "고층 빌딩에 둘러싸인 겨울 광장, 파란 바닥 위 테이블에 앉은 사람들",
+  "tags": [
+   "광장",
+   "겨울마켓",
+   "야외테이블",
+   "고층빌딩",
+   "인파"
+  ],
+  "mood": "밝음",
+  "people": "많음"
+ },
+ {
+  "id": "brooklyn-bridge-walkway-day",
+  "category": "03_뉴욕_랜드마크",
+  "description": "구름 많은 파란 하늘 아래 석조 아치 다리의 보행로를 걷는 장면",
+  "tags": [
+   "다리",
+   "보행로",
+   "파란하늘",
+   "구름",
+   "스카이라인"
+  ],
+  "mood": "밝음",
+  "people": "조금"
+ },
+ {
+  "id": "wtc-oculus-interior",
+  "category": "03_뉴욕_랜드마크",
+  "description": "흰 갈비뼈 모양 구조물이 하늘로 뻗은 넓은 실내 홀과 아래층 인파",
+  "tags": [
+   "실내",
+   "흰구조물",
+   "건축",
+   "인파",
+   "넓은공간"
+  ],
+  "mood": "밝음",
+  "people": "많음"
+ },
+ {
+  "id": "park-plaza-magnolia-spring",
+  "category": "04_공원",
+  "description": "아치 문과 분홍 목련이 핀 공원 광장을 오가는 사람들, 맑은 봄날",
+  "tags": [
+   "공원광장",
+   "아치",
+   "목련",
+   "봄",
+   "파란하늘"
+  ],
+  "mood": "밝음",
+  "people": "많음"
+ },
+ {
+  "id": "park-plaza-fountain-bench",
+  "category": "04_공원",
+  "description": "앙상한 나무 사이 분수와 벤치가 있는 작은 공원과 옆 인도",
+  "tags": [
+   "공원",
+   "분수",
+   "벤치",
+   "앙상한나무",
+   "산책로"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ },
+ {
+  "id": "park-playground-fence-bench",
+  "category": "04_공원",
+  "description": "철망 펜스 너머 인조잔디 운동장과 주변 건물, 끝에 바닥과 종이봉투",
+  "tags": [
+   "운동장",
+   "철망펜스",
+   "인조잔디",
+   "나무",
+   "흐린날"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ },
+ {
+  "id": "central-park-sheep-meadow-lawn",
+  "category": "04_공원",
+  "description": "초고층 빌딩을 배경으로 넓은 잔디밭에서 피크닉하는 사람들",
+  "tags": [
+   "잔디밭",
+   "피크닉",
+   "초고층빌딩",
+   "봄",
+   "공원"
+  ],
+  "mood": "밝음",
+  "people": "많음"
+ },
+ {
+  "id": "union-square-park-people",
+  "category": "04_공원",
+  "description": "천막 장터가 선 공원 광장을 오가는 사람들, 맑은 날",
+  "tags": [
+   "광장",
+   "천막장터",
+   "걷는사람들",
+   "맑은날",
+   "나무"
+  ],
+  "mood": "역동",
+  "people": "많음"
+ },
+ {
+  "id": "snowy-suburban-houses",
+  "category": "05_겨울·눈",
+  "description": "현관에서 내다본 눈 덮인 교외 주택가와 둥글게 쌓인 눈",
+  "tags": [
+   "눈",
+   "주택가",
+   "현관",
+   "겨울",
+   "전깃줄"
+  ],
+  "mood": "차분",
+  "people": "없음"
+ },
+ {
+  "id": "central-park-snowy-path",
+  "category": "05_겨울·눈",
+  "description": "눈 쌓인 공원 산책로와 앙상한 나무, 걷는 사람들, 맑은 겨울날",
+  "tags": [
+   "눈길",
+   "공원",
+   "앙상한나무",
+   "겨울",
+   "맑은하늘"
+  ],
+  "mood": "밝음",
+  "people": "조금"
+ },
+ {
+  "id": "airport-arrivals-pickup",
+  "category": "06_공항·비행기",
+  "description": "공항 도착층 픽업 구역을 걷다가 은색 캐리어를 비추는 장면",
+  "tags": [
+   "공항",
+   "픽업구역",
+   "캐리어",
+   "여행",
+   "실내조명"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ },
+ {
+  "id": "airplane-window-clouds-day",
+  "category": "06_공항·비행기",
+  "description": "비행기 창밖 날개와 구름으로 시작해 강변 야경 도시, 노트북 타자 장면으로 바뀌는 편집본",
+  "tags": [
+   "비행기",
+   "창밖",
+   "구름",
+   "날개",
+   "여행"
+  ],
+  "mood": "밝음",
+  "people": "없음"
+ },
+ {
+  "id": "airplane-window-city-lights-night",
+  "category": "06_공항·비행기",
+  "description": "밤 비행기 창밖으로 내려다본 도시 불빛과 날개",
+  "tags": [
+   "비행기",
+   "창밖",
+   "야경",
+   "도시불빛",
+   "날개"
+  ],
+  "mood": "어두움",
+  "people": "없음"
+ },
+ {
+  "id": "suburban-road-sidewalk-sunny",
+  "category": "07_생활·실내",
+  "description": "파란 하늘 아래 전봇대와 큰 나무가 늘어선 교외 도로 옆 인도",
+  "tags": [
+   "도로",
+   "인도",
+   "전봇대",
+   "파란하늘",
+   "큰나무"
+  ],
+  "mood": "밝음",
+  "people": "조금"
+ },
+ {
+  "id": "office-interior-whiteboard",
+  "category": "07_생활·실내",
+  "description": "사무실 안을 둘러보다 그림이 그려진 화이트보드와 테이블을 비추는 장면",
+  "tags": [
+   "사무실",
+   "실내",
+   "화이트보드",
+   "벽돌벽",
+   "테이블"
+  ],
+  "mood": "차분",
+  "people": "없음"
+ },
+ {
+  "id": "korean-barbershop-strip-mall",
+  "category": "07_생활·실내",
+  "description": "한글 간판이 걸린 2층 상가 건물 외관과 앞 주차장",
+  "tags": [
+   "상가",
+   "한글간판",
+   "주차장",
+   "흐린날",
+   "건물외관"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ },
+ {
+  "id": "hand-mailbox-letters",
+  "category": "09_스톡_손·소품",
+  "description": "우편함에 우편물을 넣는 손으로 시작해 유리 빌딩, 노트북 타자, 수표 작성으로 이어지는 스톡 편집본",
+  "tags": [
+   "손",
+   "우편함",
+   "우편물",
+   "수표",
+   "노트북"
+  ],
+  "mood": "차분",
+  "people": "조금"
+ }
+]

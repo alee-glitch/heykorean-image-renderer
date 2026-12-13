@@ -269,3 +269,8 @@ stella의 「캐러셀 디자인·기획 시스템 v1」을 따르는 새 템플
 
 폰트: Pretendard Light·ExtraBold, Noto Serif(영어 인용)를 `fonts/` 에 더했다. 모두 SIL OFL.
 테스트: `npm test`.
+
+### 커버 사진 (`photos/`)
+
+stella가 직접 찍은 영상에서 뽑은 정지 화면 33장(1080px, 위치 정보 없음)이다. `photo` 에 `photos/index.json` 의 `id`(예 `"manhattan-skyline-from-new-jersey"`)를 적으면 서버가 바로 쓴다. 없는 이름이면 그리지 않고 `not_found` 로 막는다. 얼굴이 크게 나온 4장은 공개 저장소라서 넣지 않았다. https 주소나 data URL 도 그대로 받는다.
+화요일 뉴스(`news_single`)는 4장이다: 커버 → 결론부터(+대상) → 언제부터(+할 일) → 마지막 장.

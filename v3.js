@@ -144,7 +144,9 @@ async function loadPhoto(src) {
   let img = null;
   try {
     let buf;
-    if (src.startsWith('data:image/')) buf = Buffer.from(src.split(',')[1], 'base64');
+    const local = /^[a-z0-9-]{3,80}$/.test(src) && path.join(__dirname, 'photos', src + '.jpg');
+    if (local) { if (!fs.existsSync(local)) throw new Error('photos/ 에 없는 사진: ' + src); buf = fs.readFileSync(local); }
+    else if (src.startsWith('data:image/')) buf = Buffer.from(src.split(',')[1], 'base64');
     else if (/^https:\/\//i.test(src)) {
       const r = await fetch(src, { timeout: 10000, headers: { 'User-Agent': 'Mozilla/5.0' } });
       if (!r.ok) throw new Error('photo ' + r.status);
@@ -498,6 +500,8 @@ async function checkCard(c) {
     const hit = BANNED.find((b) => plain(t).includes(b));
     if (hit) issue(c, f, 'banned', `"${hit}"는 쓰지 않아요. 말하듯 구체적으로 바꿔요.`);
   });
+  if (typeof c.photo === 'string' && /^[a-z0-9-]{3,80}$/.test(c.photo) && !fs.existsSync(path.join(__dirname, 'photos', c.photo + '.jpg')))
+    issue(c, 'photo', 'not_found', `photos/ 에 "${c.photo}" 사진이 없어요. photos/index.json 의 id 를 써요.`);
   const q = texts.reduce((a, [, t]) => a + (t.match(/\?/g) || []).length, 0);
   if (q > 1) issue(c, 'card', 'question_marks', `물음표가 ${q}개예요. 한 장에 하나까지만 써요.`);
   if (c.type !== 'list' && c.type !== 'jobs') {
@@ -570,13 +574,13 @@ function planNewsV3(b) {
   const series = s(b.series) || `US Job News · ${mdKo(b.date)}`;
   const cover = { type: 'cover', variant: b.photo ? 'photo' : 'black', photo: b.photo, photo_y: b.photo_y, kicker: s(b.eyebrow), title: [s(b.title1), s(b.title2)].filter(Boolean).join('\n'),
     num_line: [s(b.source) && `출처 ${s(b.source)}`, s(b.as_of) && `${s(b.as_of)} 기준`].filter(Boolean).join(' · ') };
+  // 화요일 뉴스는 4장: 커버 → 결론·대상 → 날짜·할 일 → 마지막 장 (stella 2026-12-13)
+  const act = [s(b.action), ...(Array.isArray(b.action_body) ? b.action_body.slice(0, 1) : [])].filter(Boolean).map((x) => (/[.!?요다]$/.test(x) ? (/[.!?]$/.test(x) ? x : x + '.') : x + '.')).join(' ');
   const cards = [cover,
-    { type: 'hook', label: '결론부터', text: s(b.what), sub: s(b.what_sub) },
-    { type: 'text', label: '누구에게', head: s(b.who_head) || s(b.who), body: s(b.who_head) ? [s(b.who)] : (Array.isArray(b.who_body) ? b.who_body : []) },
-    { type: 'hook', size: 'xl', label: '언제부터', text: s(b.when_short) || s(b.when), sub: s(b.when_short) ? s(b.when) : s(b.when_sub) },
-    { type: 'text', label: '그래서 나는 뭘 해야 하냐면', head: s(b.action), body: Array.isArray(b.action_body) ? b.action_body : [] },
+    { type: 'text', label: '결론부터', head: s(b.what), body: [s(b.who_head) ? `${s(b.who_head)}. ${s(b.who)}` : `대상: ${s(b.who)}`] },
+    { type: 'hook', size: 'xl', label: '언제부터', text: s(b.when_short) || s(b.when), sub: act ? `그래서 할 일: ${act}` : '' },
   ];
-  if (b.evidence) cards.splice(4, 0, { type: 'evidence', ...b.evidence });
+  if (b.evidence) cards.splice(3, 0, { type: 'evidence', ...b.evidence });
   cards.push(ctaCard(b, { head: s(b.end_head) || '주변에 해당되는 사람이\n있으면 보내주세요', body: [`출처 ${s(b.source)} · ${s(b.as_of)} 기준`], share: s(b.share), notice: '개인 상황은 해당 기관이나 전문가에게 확인하세요.' }));
   return { series, cards };
 }
@@ -611,7 +615,8 @@ async function planBundleV3(b) {
     r.issues.forEach((x) => issues.push({ ...x, field: `cards[${i}:${cards[i].type}].${x.field}` }));
   }
   // 묶음 단위 셀프 체크 (그리기를 막지는 않고 warnings 로 돌려준다)
-  if (total < 6 || total > 10) warnings.push({ field: 'bundle', problem: 'slide_count', detail: `전체 ${total}장이에요. 6~10장을 권해요.` });
+  const [lo, hi] = b.format === 'news_single' || b.format === 'news' ? [4, 5] : [6, 10];
+  if (total < lo || total > hi) warnings.push({ field: 'bundle', problem: 'slide_count', detail: `전체 ${total}장이에요. ${lo}~${hi}장을 권해요.` });
   if (total > 20) issues.push({ field: 'bundle', problem: 'too_many_slides', detail: '인스타 캐러셀은 20장까지예요.' });
   const kinds = new Set(cards.slice(1).map((c) => c.type));
   if (kinds.size <= 1) warnings.push({ field: 'bundle', problem: 'same_layout', detail: '커버를 빼면 모든 장이 같은 종류예요. 장마다 밀도를 다르게 해요.' });

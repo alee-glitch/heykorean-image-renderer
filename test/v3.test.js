@@ -37,13 +37,18 @@ test('주간 묶음: 커버·기준·공고 장·마지막 장, 한 장 5곳 이
   assert.ok(r.cards.every((c) => c.style === 'v3'));
   assert.ok(r.cards.slice(1).every((c) => c.page && c.total === r.cards.length));
 });
-test('뉴스 묶음은 6장, 장 종류가 섞인다', async () => {
+test('뉴스 묶음은 4장, 장 종류가 섞인다', async () => {
   const r = await v3.planBundleV3({ format: 'news_single', date: '12.15', title1: '뉴저지 최저시급', title2: '1월부터 $16.48', what: '최저시급이 $16.48로 올라요', who: '뉴저지 대부분 근로자', when: '2027년 1월 1일부터', action: '1월 급여명세서를 확인하세요', source: '뉴저지 노동부', as_of: '12월 15일' });
   assert.ok(r.ok, JSON.stringify(r.issues));
-  assert.strictEqual(r.slides, 6);
+  assert.strictEqual(r.slides, 4);
   assert.ok(new Set(r.cards.map((c) => c.type)).size >= 3);
 });
 test('PNG 를 그린다', async () => {
   const buf = await v3.renderV3({ type: 'list', head: '서명 전 체크리스트', items: ['건강보험료 직원 부담액', '401(k) 매칭', 'PTO 일수'], page: 2, total: 6, series: 'Career Guide' });
+  assert.strictEqual(buf.slice(1, 4).toString(), 'PNG');
+});
+test('photos/ 사진은 이름으로 쓴다', async () => {
+  const id = require('../photos/index.json')[0].id;
+  const buf = await v3.renderV3({ type: 'cover', variant: 'photo', photo: id, title: '이번 주 공고 **12곳**' });
   assert.strictEqual(buf.slice(1, 4).toString(), 'PNG');
 });
