@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "build": "node setup-fonts.js"
+    "build": "node setup-fonts.js",
+    "test": "node --test test/v3.test.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.53",

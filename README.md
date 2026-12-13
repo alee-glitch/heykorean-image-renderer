@@ -238,3 +238,34 @@ Medium · SemiBold 가 없으면 Regular · Bold 로 대체해서 그린다.
 `HK.weekly` 로 만든 주간 묶음은 공고가 1~2곳뿐인 지역을 "그 외 지역"으로 합치고, 지역 → 직군 → 원래 순서로 정렬한 뒤 번호를 매긴다.
 
 목록형 표지(`cover`)의 `logos` 는 `min(count, 5)`개 또는 `count`개면 통과한다. 그리는 로고는 앞 5개다.
+
+## V3 템플릿 (2026-12-13, 시험 중)
+
+stella의 「캐러셀 디자인·기획 시스템 v1」을 따르는 새 템플릿이다. **넣을 때만 켜진다**: 요청에 `"style": "v3"` 가 없으면 지금까지처럼 v2가 그린다.
+
+- `POST /render/v3/bundle` (또는 `/render/v2/bundle` + `"style": "v3"`) → `{ ok, slides, issues, warnings, cards }`. 돌려받은 `cards` 에는 `style: "v3"` 가 붙어 있어서, 지금처럼 `/render/v2` 에 순서대로 넣으면 v3로 그려진다.
+- 입력은 v2 묶음 형식(`weekly`, `news_single`, `guide`)을 그대로 받는다. `format: "slides"` 면 `slides[]` 에 장을 직접 적는다.
+- 공통 선택 칸: `photo`(커버 사진, https 주소 또는 data URL), `photo_y`(0~100 세로 초점), `series`(위 가장자리 시리즈명), `cta: { keyword, material, head, body, share }`, `recent_photos[]`(최근 커버 사진, 같은 사진이면 경고).
+- 뉴스 추가 칸(선택): `when_short`(크게 쓸 날짜, 예 "2027년\n1월 1일"), `who_head`, `action_body[]`, `evidence`. 가이드 추가 칸(선택): `guide.kicker`, `guide.hook`, `guide.hook_sub`, `guide.series_no`, `pages[].type`(아래 장 종류를 직접 지정).
+
+장 종류(`type`)
+
+| type | 쓰는 곳 | 주요 칸 |
+|---|---|---|
+| `cover` | 표지. `variant`: `photo`(사진 + 하단 그라데이션), `black`(정보), `tint`(공고, 축별 옅은 색 + 오른쪽 위 사진) | `title`(2줄까지, `\n` 으로 직접 끊기), `kicker`(Light 윗줄), `num_line`(아래 숫자 한 줄) |
+| `hook` | 한 문장 크게. `size: "xl"` 은 날짜·숫자 | `label`, `text`, `sub` |
+| `text` | 머리 + 짧은 문단 | `label`, `head`, `body[]` 4개까지, `source` |
+| `list` | 상자 제목 + 번호 리스트 3~20줄 | `head`, `items[]`, `note` |
+| `quote` | 영어 원문 인용(세리프) + 풀이 | `label`("하나"), `quote`, `ko`, `photo` |
+| `evidence` | 사진이나 원문 문서 + 얹는 글 상자 | `photo` 또는 `doc[]`(+`doc_label`), `tag`, `head`, `body`, `caption`, `side` |
+| `compare` | "A가 아니라 B" 위아래 분할 | `no_head`, `no_body`, `yes_head`, `yes_body` |
+| `jobs` | 주간 공고 한 장 1~5곳 | `label`(지역), `fields`, `items[]` |
+| `cta` | 마지막 장 + 작은 프로필 카드 | `keyword`+`material` 또는 `head`, `body[]`, `share`, `notice` |
+
+글 표시: `**단어**` = 브랜드 블루, `==단어==` = 형광펜 상자, `"English"` = 세리프 인용.
+
+검수(그리기 전에 막는다): 이모지, "…", 금지어(알아보세요·총정리·핵심 포인트·꿀팁 대방출·완벽 가이드·여러분), 한 장 물음표 2개 이상, 강조 3곳 이상(리스트·공고 장 제외), 넘침. 댓글 키워드는 `material`(DM으로 보낼 자료)이 없으면 막는다.
+경고(`warnings`, 막지는 않는다): 6~10장 밖, 커버 빼고 모든 장이 같은 종류, 구체 정보(숫자·금액·날짜·주) 없는 장, 사진 없는 커버, 최근 10개와 같은 커버 사진.
+
+폰트: Pretendard Light·ExtraBold, Noto Serif(영어 인용)를 `fonts/` 에 더했다. 모두 SIL OFL.
+테스트: `npm test`.
