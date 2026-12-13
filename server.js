@@ -413,6 +413,7 @@ app.post('/render', async (req, res) => {
 });
 
 // 캐러셀 템플릿 V2 (POST /render/v2)
+require('./v3')(app);   // "style": "v3" 일 때만 가로챈다. 먼저 붙여야 한다.
 require('./v2')(app);
 
 const PORT = process.env.PORT || 3000;
