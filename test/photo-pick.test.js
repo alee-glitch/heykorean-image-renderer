@@ -41,3 +41,10 @@ test('Pixabay 태그도 같은 기준으로 거른다', () => {
   assert.strictEqual(px.rejectReason(ph('office, desk, laptop, workplace'), false), null);
   assert.strictEqual(px.rejectReason(ph('business, woman, office'), false), 'people');
 });
+test('검색 실패 이유에 키가 섞이지 않는다', async () => {
+  process.env.PIXABAY_API_KEY = 'TESTKEY-should-not-leak';
+  const realFetch = require.cache[require.resolve('node-fetch')];
+  const r = await px.pick({ query: 'office building' });   // 이 환경에서는 네트워크가 막혀 실패한다
+  delete process.env.PIXABAY_API_KEY;
+  assert.ok(!JSON.stringify(r).includes('TESTKEY'), JSON.stringify(r));
+});

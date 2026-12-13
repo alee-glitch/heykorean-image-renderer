@@ -54,6 +54,8 @@ function localFallback(recent = [], seed = '') {
   return list[h % list.length].id;
 }
 
+// 오류 문장에 요청 주소(키 포함)가 섞이지 않게 한다
+const safeErr = (e) => (/^(pixabay|pexels) \d{3}$/.test(e.message) ? e.message : (e.code || e.type || 'network error'));
 const cache = new Map();
 async function cached(k, fn) {
   const hit = cache.get(k); if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.v;
@@ -85,7 +87,7 @@ async function pick({ query, recent = [], allow_people = false } = {}) {
   for (const pv of PROVIDERS) {
     const key = process.env[pv.env]; if (!key) continue;
     let photos;
-    try { photos = await cached(pv.name + '|' + q, () => pv.search(q, key)); } catch (e) { tried.push(`${pv.name} 검색 실패(${e.message})`); continue; }
+    try { photos = await cached(pv.name + '|' + q, () => pv.search(q, key)); } catch (e) { tried.push(`${pv.name} 검색 실패(${safeErr(e)})`); continue; }
     const rejected = {};
     for (const p of photos) {
       const num = p.id.split('-')[1];
