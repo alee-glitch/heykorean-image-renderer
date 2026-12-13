@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const px = require('../pexels');
+const px = require('../photo-pick');
 const ph = (alt, w = 3000, h = 4500) => ({ alt, width: w, height: h });
 
 test('인물·국기·종교·정치·외국 사진은 뺀다', () => {
@@ -31,8 +31,13 @@ test('검색어 검사와 장소 붙이기', () => {
   assert.strictEqual(px.finalQuery('brooklyn street'), 'brooklyn street');
 });
 test('키가 없으면 photos/ 사진으로 대신한다', async () => {
-  delete process.env.PEXELS_API_KEY;
+  delete process.env.PEXELS_API_KEY; delete process.env.PIXABAY_API_KEY;
   const r = await px.pick({ query: 'office building' });
   assert.strictEqual(r.ok, false);
   assert.ok(r.fallback && require('fs').existsSync(require('path').join(__dirname, '..', 'photos', r.fallback + '.jpg')));
+});
+test('Pixabay 태그도 같은 기준으로 거른다', () => {
+  assert.strictEqual(px.rejectReason(ph('flag, usa, america, patriotic'), false), 'politics');
+  assert.strictEqual(px.rejectReason(ph('office, desk, laptop, workplace'), false), null);
+  assert.strictEqual(px.rejectReason(ph('business, woman, office'), false), 'people');
 });

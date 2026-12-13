@@ -201,6 +201,10 @@
     };
     return Object.entries(fields).map(([a, b]) => `${a}: ${b}`).join('\n') + '\n\n본문:\n' + bodyOf(d);
   };
+  // v3 템플릿 칸(있을 때만 묶음에 넣는다): style "v3", 커버 사진 검색어, 시리즈명, 마지막 장 등
+  const V3_KEYS = ['style', 'photo', 'photo_query', 'photo_y', 'recent_photos', 'allow_people', 'series', 'cta', 'criteria', 'criteria_sub', 'title_v3', 'kicker', 'share'];
+  const v3Of = (meta) => Object.fromEntries(V3_KEYS.filter((k) => meta && meta[k] != null && meta[k] !== '').map((k) => [k, meta[k]]));
+  HK.v3Of = v3Of;
   // cards: [{ id, role, where?, company?, tasks?, needs?, extra? }]  — 사람이(Claude 가) 원문을 읽고 쓴 칸만
   // meta:  { webhook, axis, theme, format, date: 'YYYY-MM-DD'(게시 예정일), hook, tags: [], ask?, open_total? }
   HK.send = async (cards, meta) => {
@@ -227,7 +231,7 @@
     const date = meta.date;
     const bundle = {
       axis: meta.axis, theme: meta.theme, format, date: md(date), day: DAY[new Date(date + 'T12:00:00Z').getUTCDay()], data_date: md(etDate()),
-      hook: meta.hook || '', ask: meta.ask || '', tags: meta.tags || [], jobs,
+      hook: meta.hook || '', ask: meta.ask || '', tags: meta.tags || [], jobs, ...v3Of(meta),
     };
     if (meta.open_total != null) bundle.open_total = meta.open_total;
     const min = format === 'list' ? 5 : 3;
@@ -302,7 +306,7 @@
       regions, highlights, jobs: rows.map(({ _id, _i, reason, ...r }) => r),
       find_text: meta.find_text || '회사명으로 헤이코리안 구인구직에서 검색하면 공고를 찾을 수 있어요',
       end_head: meta.end_head || '검색해 보세요',
-      hook: meta.hook || '', tags: meta.tags || [],
+      hook: meta.hook || '', tags: meta.tags || [], ...v3Of(meta),
       ...(meta.caption != null ? { caption: meta.caption } : {}),
       ...(Array.isArray(meta.stories) ? { stories: meta.stories } : {}),
     };
