@@ -85,3 +85,14 @@ test('그리기 코드는 node 전용 모듈 없이 돈다 (브라우저용)', (
   assert.ok(!/require\(/.test(src));
   assert.strictEqual(typeof D, 'function');
 });
+test('/render/v2/check 에 v3 카드가 오면 v3 기준으로 검수한다 (한 장 다시 렌더)', async () => {
+  const express = require('express'); const app = express(); app.use(express.json({ limit: '5mb' }));
+  v3(app); require('../v2')(app);
+  const srv = app.listen(0); const port = srv.address().port;
+  const post = (b) => fetch(`http://127.0.0.1:${port}/render/v2/check`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
+  try {
+    assert.ok((await post({ style: 'v3', type: 'hook', text: '연봉은 같은데 **$3,000** 차이' })).ok);
+    assert.ok(probs(await post({ style: 'v3', type: 'hook', text: '총정리' })).includes('banned'));
+    assert.ok(!(await post({ type: 'hook', text: 'x' })).ok, 'style 없으면 v2 검수 그대로');
+  } finally { srv.close(); }
+});

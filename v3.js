@@ -230,6 +230,12 @@ function attach(app) {
   // v2 주소에 "style": "v3" 를 넣으면 여기서 처리한다. 없으면 다음(v2) 핸들러로 넘긴다.
   app.post('/render/v2', (req, res, next) => (req.body && req.body.style === 'v3' ? one(req, res) : next()));
   app.post('/render/v2/bundle', (req, res, next) => (req.body && req.body.style === 'v3' ? bundle(req, res) : next()));
+  // 스튜디오 「한 장 다시 렌더」(n8n job_card_rerender)는 /render/v2/check 로 먼저 검수한다. v3 카드가 v2 검수로 가면
+  // 「type 은 cover | job …」로 늘 막혀서, style v3 면 여기서 v3 기준으로 검수한다 (2026-12-13).
+  app.post('/render/v2/check', async (req, res, next) => {
+    if (!(req.body && req.body.style === 'v3')) return next();
+    try { res.json(await checkCard(req.body)); } catch (err) { res.status(500).json({ error: err.message }); }
+  });
 }
 module.exports = attach;
 module.exports.renderV3 = renderV3;
