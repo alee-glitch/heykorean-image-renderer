@@ -275,13 +275,14 @@ stella의 「캐러셀 디자인·기획 시스템 v1」을 따르는 새 템플
 stella가 직접 찍은 영상에서 뽑은 정지 화면 33장(1080px, 위치 정보 없음)이다. `photo` 에 `photos/index.json` 의 `id`(예 `"manhattan-skyline-from-new-jersey"`)를 적으면 서버가 바로 쓴다. 없는 이름이면 그리지 않고 `not_found` 로 막는다. 얼굴이 크게 나온 4장은 공개 저장소라서 넣지 않았다. https 주소나 data URL 도 그대로 받는다.
 화요일 뉴스(`news_single`)는 4장이다: 커버 → 결론부터(+대상) → 언제부터(+할 일) → 마지막 장.
 
-### 커버 사진 자동 고르기 (Pexels)
+### 커버 사진 자동 고르기 (Pixabay · Pexels)
 
-v3 묶음에 `"photo_query": "office desk laptop"`(영어 검색어)를 넣고 `photo` 를 비우면 Pexels 에서 세로 사진을 골라 커버에 넣는다. 응답의 `photo_pick` 에 고른 사진(`id`, `alt`, `photographer`, `page_url`)과 걸러진 수가 들어간다. 따로 고를 때는 `POST /photos/pick { query, recent[], allow_people }`.
+v3 묶음에 `"photo_query": "office desk laptop"`(영어 검색어)를 넣고 `photo` 를 비우면 Pixabay(먼저)나 Pexels 에서 세로 사진을 골라 커버에 넣는다. 응답의 `photo_pick` 에 고른 사진(`id`, `alt`, `photographer`, `page_url`)과 걸러진 수가 들어간다. 따로 고를 때는 `POST /photos/pick { query, recent[], allow_people }`.
 
-- 키: Render 환경변수 `PEXELS_API_KEY`. 저장소·요청·지시문에는 적지 않는다. 키가 없거나 검색이 실패하면 `photos/` 사진(인물 없음·조금)으로 대신하고 `warnings` 에 `photo_fallback` 을 남긴다.
-- 거르는 것(사진 설명 alt 기준): 사람·얼굴(기본), 국기·정치·시위, 종교, 군경·사고, 술·담배·노출, 다른 나라 이름·외국 도시·외국 글자 간판, 설명 없는 사진, 1080x1350보다 작은 사진. 검색어에 이런 단어가 있으면 검색하지 않는다.
+- 키: Render 환경변수 `PIXABAY_API_KEY`(먼저 씀), `PEXELS_API_KEY`(Pexels 신규 발급이 2026-12 현재 막혀 있음). 저장소·요청·지시문에는 적지 않는다. 키가 없거나 검색이 실패하면 `photos/` 사진(인물 없음·조금)으로 대신하고 `warnings` 에 `photo_fallback` 을 남긴다.
+- 거르는 것(Pexels 는 사진 설명 alt, Pixabay 는 태그 기준. Pixabay 는 safesearch 도 켠다): 사람·얼굴(기본), 국기·정치·시위, 종교, 군경·사고, 술·담배·노출, 다른 나라 이름·외국 도시·외국 글자 간판, 설명 없는 사진, 1080x1350보다 작은 사진. 검색어에 이런 단어가 있으면 검색하지 않는다.
 - 장소가 없는 검색어에는 "new york" 을 붙인다(책상·서류 같은 사물 검색어는 그대로).
 - `recent_photos` 에 최근 10개 커버의 `photo` 값을 넣으면 같은 사진을 다시 고르지 않는다.
 - alt 가 사진을 다 설명하지는 않으므로, 게시 전 스튜디오 승인에서 커버를 한 번 본다.
-- Pexels 라이선스: 상업적 사용·출처 표기 없이 가능, 사진을 모아 재배포하지 않는다(그래서 파일을 저장소에 넣지 않고 주소로만 쓴다).
+- 두 곳 모두 상업적 사용·출처 표기 없이 가능하고, 사진을 모아 재배포하지 않는다(그래서 파일을 저장소에 넣지 않고 렌더할 때만 받아 쓴다).
+- `tools/hk-jobs.js` 의 `HK.send`, `HK.weekly` 는 meta 에 `style`, `photo_query`, `series`, `cta` 같은 v3 칸이 있으면 묶음에 그대로 넣는다.

@@ -1,8 +1,8 @@
-// pexels.js — 커버 사진을 Pexels에서 고른다 (2026-12-13)
+// photo-pick.js — 커버 사진을 무료 사진 API 에서 고른다 (2026-12-13)
+//   순서: Pixabay(PIXABAY_API_KEY) → Pexels(PEXELS_API_KEY) → photos/ 사진. 키는 Render 환경변수에만 둔다.
 //   POST /photos/pick { query, recent?[], allow_people? } → { ok, photo, id, alt, photographer, page_url } 또는 { ok:false, reason, fallback }
 //   v3 묶음에서는 "photo_query": "office desk laptop" 을 넣으면 bundle 이 알아서 고른다.
-// 키: Render 환경변수 PEXELS_API_KEY. 저장소·요청에 키를 적지 않는다. 키가 없으면 photos/ 사진으로 대신한다.
-// 안전 장치(사진 설명 alt 로 거른다):
+// 안전 장치(Pexels 는 사진 설명 alt, Pixabay 는 태그로 거른다):
 //   - 인물: 사람·얼굴·인물 단어가 있으면 뺀다(allow_people: true 면 허용, 그래도 얼굴 클로즈업은 뺀다)
 //   - 정치·종교·국기·군경·시위, 술·담배·노출
 //   - 미국 이야기에 다른 나라: 나라·외국 도시 이름, 외국 문자 간판
@@ -54,39 +54,51 @@ function localFallback(recent = [], seed = '') {
   return list[h % list.length].id;
 }
 
+// 오류 문장에 요청 주소(키 포함)가 섞이지 않게 한다
+const safeErr = (e) => (/^(pixabay|pexels) \d{3}$/.test(e.message) ? e.message : (e.code || e.type || 'network error'));
 const cache = new Map();
-async function search(query, key) {
-  const k = query;
-  const hit = cache.get(k); if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.photos;
-  const url = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&orientation=portrait&size=large&per_page=60&locale=en-US`;
-  const r = await fetch(url, { headers: { Authorization: key }, timeout: 10000 });
-  if (!r.ok) throw new Error('pexels ' + r.status);
-  const j = await r.json();
-  const photos = Array.isArray(j.photos) ? j.photos : [];
-  if (cache.size > 200) cache.clear();
-  cache.set(k, { at: Date.now(), photos });
-  return photos;
+async function cached(k, fn) {
+  const hit = cache.get(k); if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.v;
+  const v = await fn(); if (cache.size > 200) cache.clear(); cache.set(k, { at: Date.now(), v }); return v;
 }
-// recent: 최근 커버의 photo 값(Pexels 주소·"pexels:<id>"·photos id). 같은 사진은 다시 쓰지 않는다.
+// 두 서비스의 결과를 같은 모양으로 맞춘다: { id, alt, width, height, photo, photographer, page_url }
+const PROVIDERS = [
+  { name: 'pixabay', env: 'PIXABAY_API_KEY', async search(q, key) {
+      const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=vertical&safesearch=true&min_width=1080&min_height=1350&per_page=100&lang=en`;
+      const r = await fetch(url, { timeout: 10000 }); if (!r.ok) throw new Error('pixabay ' + r.status);
+      const j = await r.json();
+      return (j.hits || []).map((h) => ({ id: 'pixabay-' + h.id, alt: String(h.tags || ''), width: h.imageWidth, height: h.imageHeight, photo: h.largeImageURL, photographer: h.user, page_url: h.pageURL }));
+    } },
+  { name: 'pexels', env: 'PEXELS_API_KEY', async search(q, key) {
+      const url = `https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=portrait&size=large&per_page=60&locale=en-US`;
+      const r = await fetch(url, { headers: { Authorization: key }, timeout: 10000 }); if (!r.ok) throw new Error('pexels ' + r.status);
+      const j = await r.json();
+      return (j.photos || []).map((p) => ({ id: 'pexels-' + p.id, alt: p.alt, width: p.width, height: p.height, photo: p.src && (p.src.large2x || p.src.original), photographer: p.photographer, page_url: p.url }));
+    } },
+];
+// recent: 최근 커버의 photo 값이나 id. 같은 사진은 다시 쓰지 않는다.
 async function pick({ query, recent = [], allow_people = false } = {}) {
   recent = (Array.isArray(recent) ? recent : []).slice(-10).map(String);
   const bad = checkQuery(query);
   const fallback = localFallback(recent, query);
   if (bad) return { ok: false, reason: bad, fallback };
-  const key = process.env.PEXELS_API_KEY;
-  if (!key) return { ok: false, reason: 'PEXELS_API_KEY 가 없어요.', fallback };
   const q = finalQuery(query);
-  let photos;
-  try { photos = await search(q, key); } catch (e) { return { ok: false, reason: 'Pexels 검색 실패: ' + e.message, fallback }; }
-  const used = new Set(recent.map((x) => (x.match(/(?:pexels:|photos\/|-)(\d{5,})/) || [])[1]).filter(Boolean));
-  const rejected = {};
-  for (const p of photos) {
-    if (used.has(String(p.id))) { rejected.recent = (rejected.recent || 0) + 1; continue; }
-    const why = rejectReason(p, allow_people);
-    if (why) { rejected[why] = (rejected[why] || 0) + 1; continue; }
-    return { ok: true, query: q, id: p.id, photo: p.src && (p.src.large2x || p.src.original), alt: p.alt, photographer: p.photographer, page_url: p.url, rejected };
+  const tried = [];
+  for (const pv of PROVIDERS) {
+    const key = process.env[pv.env]; if (!key) continue;
+    let photos;
+    try { photos = await cached(pv.name + '|' + q, () => pv.search(q, key)); } catch (e) { tried.push(`${pv.name} 검색 실패(${safeErr(e)})`); continue; }
+    const rejected = {};
+    for (const p of photos) {
+      const num = p.id.split('-')[1];
+      if (recent.some((r) => r === p.id || r === p.photo || r.includes(num))) { rejected.recent = (rejected.recent || 0) + 1; continue; }
+      const why = rejectReason(p, allow_people);
+      if (why) { rejected[why] = (rejected[why] || 0) + 1; continue; }
+      return { ok: true, provider: pv.name, query: q, id: p.id, photo: p.photo, alt: p.alt, photographer: p.photographer, page_url: p.page_url, rejected };
+    }
+    tried.push(`${pv.name}: 안전 기준을 통과한 사진 없음 ${JSON.stringify(rejected)}`);
   }
-  return { ok: false, query: q, reason: '안전 기준을 통과한 사진이 없어요.', rejected, fallback };
+  return { ok: false, query: q, reason: tried.length ? tried.join(' / ') : '사진 API 키(PIXABAY_API_KEY 또는 PEXELS_API_KEY)가 없어요.', fallback };
 }
 
 function attach(app) {
