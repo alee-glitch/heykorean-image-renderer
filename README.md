@@ -268,6 +268,15 @@ stella의 「캐러셀 디자인·기획 시스템 v1」을 따르는 새 템플
 경고(`warnings`, 막지는 않는다): 6~10장 밖, 커버 빼고 모든 장이 같은 종류, 구체 정보(숫자·금액·날짜·주) 없는 장, 사진 없는 커버, 최근 10개와 같은 커버 사진.
 
 폰트: Pretendard Light·ExtraBold, Noto Serif(영어 인용)를 `fonts/` 에 더했다. 모두 SIL OFL.
+
+#### 콘텐츠 스튜디오 직접 편집 (2026-12-13)
+
+- 그리기 코드는 `v3-draw.js` 하나다. 서버(`v3.js`)와 콘텐츠 스튜디오 부계 탭(브라우저 `<canvas>`)이 같은 파일을 쓴다. 이 파일에는 `fs`·`sharp`·`fetch` 를 넣지 않는다(폰트 이름과 사진 불러오기는 바깥에서 넘긴다).
+- 카드에 넣을 수 있는 직접 편집 칸(모두 선택. 없으면 예전과 똑같은 PNG):
+  - `ed: { "<칸>": { dx, dy, size, weight, color, align, w } }` — 칸 이름은 `title`, `kicker`, `text`, `sub`, `head`, `body[0]`, `items[2]`, `ko`, `note`, `yes_head` 처럼 검수 메시지의 `field` 와 같다. `dx`/`dy` 는 px(그 칸만 옮기고 아래 칸은 그대로), `size` 를 정하면 자동으로 줄이지 않고 넘치면 `too_long` 으로 막는다. `color` 는 `white`·`ink`·`blue`·`sky`·`navy`·`gray`(스튜디오 팔레트), `weight` 300~800, `align` `left`·`center`·`right`, `w` 줄 너비 px. 카드 밖으로 나가면 `out_of_frame` 으로 막는다.
+  - `photo_x`, `photo_y`(0~100 초점), `photo_zoom`(100~300 %).
+  - `require_photo: true` — 사진을 못 불러오면 사진 없이 그리지 않고 422 로 멈춘다(스튜디오가 한 장만 다시 렌더할 때 쓴다).
+- 마지막 장 프로필 카드의 가짜 「팔로우」 버튼은 뺐다(눌리지 않는 버튼처럼 보여서).
 테스트: `npm test`.
 
 ### 커버 사진 (`photos/`)
