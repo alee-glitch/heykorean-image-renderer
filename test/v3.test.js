@@ -96,3 +96,15 @@ test('/render/v2/check 에 v3 카드가 오면 v3 기준으로 검수한다 (한
     assert.ok(!(await post({ type: 'hook', text: 'x' })).ok, 'style 없으면 v2 검수 그대로');
   } finally { srv.close(); }
 });
+test('사진 커버는 본계 커버처럼 맨 아래 190px 를 비우고, 시리즈명은 제목 위에 둔다', async () => {
+  const { createCanvas } = require('@napi-rs/canvas');
+  const D = require('../v3-draw')({ font: (w, size) => `${size}px sans-serif`, loadPhoto: async () => null });
+  for (const variant of ['photo', 'tint']) {
+    const c = { type: 'cover', variant, series: 'US Job News', kicker: '미국 노동부 발표', title: 'H-1B 임금 기준,\n2월 9일부터 올라요', num_line: '출처 미국 노동부 · 12월 14일 기준' };
+    await D.DRAW.cover(createCanvas(D.W, D.H).getContext('2d'), c, true);
+    const t = c._boxes.find((b) => b.key === 'title');
+    assert.ok(t.y + t.h <= D.H - 190 - 46, `${variant}: 제목이 너무 낮아요 (${t.y + t.h})`);
+    const k = c._boxes.find((b) => b.key === 'kicker');
+    assert.ok(k.y < t.y, '윗줄은 제목 위');
+  }
+});
