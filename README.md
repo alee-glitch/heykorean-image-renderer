@@ -290,6 +290,8 @@ v3 묶음에 `"photo_query": "office desk laptop"`(영어 검색어)를 넣고 `
 
 - 키: Render 환경변수 `PIXABAY_API_KEY`(먼저 씀), `PEXELS_API_KEY`(Pexels 신규 발급이 2026-12 현재 막혀 있음). 저장소·요청·지시문에는 적지 않는다. 키가 없거나 검색이 실패하면 `photos/` 사진(인물 없음·조금)으로 대신하고 `warnings` 에 `photo_fallback` 을 남긴다.
 - 거르는 것(Pexels 는 사진 설명 alt, Pixabay 는 태그 기준. Pixabay 는 safesearch 도 켠다): 사람·얼굴(기본), 국기·정치·시위, 종교, 군경·사고, 술·담배·노출, 다른 나라 이름·외국 도시·외국 글자 간판, 설명 없는 사진, 1080x1350보다 작은 사진. 검색어에 이런 단어가 있으면 검색하지 않는다.
+- **만료 없는 사진 주소 (2026-12-14)**: Pixabay 사진 주소(`pixabay.com/get/…`)는 하루쯤 지나면 만료되고 그대로 걸어 쓰면 안 된다. 그래서 고른 사진은 카드에 `https://<이 서버>/photos/file/pixabay-<번호>.jpg` 로 적는다. 이 주소는 쓸 때마다 번호로 Pixabay 에 새 주소를 물어 내려받는다(최근 30장은 메모리에 둠). v3 카드는 이 서버 안에서 바로 받아 그린다. 이전 카드(만료 주소)는 다시 그리면 사진이 빠질 수 있다.
+- **본계 스튜디오 「무료 사진」**: `POST /photos/search { query, page }` → 같은 안전 기준을 통과한 후보 12장(미리보기 data URL, `more`) · `POST /photos/get { id }` → 고른 사진 JPEG data URL(긴 변 1600, 스튜디오가 보관) + `file_url`(렌더용 고정 주소). n8n 커넥터 도구 photo_search · photo_get 이 부른다.
 - 장소가 없는 검색어에는 "new york" 을 붙인다(책상·서류 같은 사물 검색어는 그대로).
 - `recent_photos` 에 최근 10개 커버의 `photo` 값을 넣으면 같은 사진을 다시 고르지 않는다.
 - alt 가 사진을 다 설명하지는 않으므로, 게시 전 스튜디오 승인에서 커버를 한 번 본다.
