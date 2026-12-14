@@ -194,6 +194,12 @@ function bottomFade(ctx, from = 0.42, to = 0.6) {
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${to})`);
   ctx.fillStyle = g; ctx.fillRect(0, H * from, W, H * (1 - from));
 }
+// 커버: 글이 시작하는 높이(아래 60% 안쪽)부터 충분히 어둡게 (본계 커버 .c3-cfade 와 같은 역할)
+function coverFade(ctx) {
+  const from = H * 0.3, g = ctx.createLinearGradient(0, from, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
+  ctx.fillStyle = g; ctx.fillRect(0, from, W, H - from);
+}
 // 위 가장자리 글(시리즈명·워드마크)이 밝은 하늘 위에서도 읽히게 살짝
 function topFade(ctx) {
   const g = ctx.createLinearGradient(0, 0, 0, 240);
@@ -229,29 +235,23 @@ async function drawCoverCard(ctx, c, dry) {
   const cs = full ? (c.cover_style || COVER_STYLE) : null;
   const dark = variant !== 'tint' || (full && cs !== 'band');
   ctx.fillStyle = variant === 'tint' ? (TINT[c.axis] || TINT.region) : COL.black; ctx.fillRect(0, 0, W, H);
-  if (variant === 'photo' && img) { photoAt(ctx, c, img, 0, 0, W, H); bottomFade(ctx, 0.38); }
+  if (variant === 'photo' && img) { photoAt(ctx, c, img, 0, 0, W, H); coverFade(ctx); }
   if (full) {
     photoAt(ctx, c, img, 0, 0, W, H);
     if (cs === 'dim') { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H); }
-    else if (cs === 'fade') { topFade(ctx); bottomFade(ctx, 0.3, 0.85); }
+    else if (cs === 'fade') coverFade(ctx); // 위 가장자리에 글이 없어져서 topFade 는 안 쓴다
   }
   let bandTop = null;
   const ink = dark ? '#FFFFFF' : COL.ink, soft = dark ? 'rgba(255,255,255,0.82)' : COL.sub;
-  // 위 가장자리: 시리즈명(왼쪽), 워드마크(오른쪽, 커버에만)
-  setFont(ctx, 500, META); ctx.textBaseline = 'alphabetic';
-  const metaOnPhoto = full && cs === 'band';
-  if (metaOnPhoto) { ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.fillRect(0, 0, W, 112); }
-  ctx.fillStyle = metaOnPhoto ? 'rgba(255,255,255,0.9)' : variant === 'tint' && c.photo && !full ? COL.ink : soft; ctx.textAlign = 'left';
-  if (s(c.series)) ctx.fillText(s(c.series), PX, 74);
-  setFont(ctx, 800, 26); ctx.fillStyle = metaOnPhoto || (variant === 'tint' && c.photo) ? '#FFFFFF' : ink; ctx.textAlign = 'right';
-  ctx.fillText(WORDMARK, W - PX, 74); ctx.textAlign = 'left';
-  // 아래에서부터 쌓는다: 숫자 한 줄 → 제목 → 윗줄
-  const title = fitPara(ctx, c, 'title', c.title, { size: 100, min: 76, w: 800, maxW: CW, maxLines: 2, lhr: 1.2 });
-  const kick = s(c.kicker) ? fitPara(ctx, c, 'kicker', c.kicker, { size: 56, min: 44, w: 300, maxW: CW, maxLines: 2, lhr: 1.3 }) : null;
   const numLine = s(c.num_line);
   if (numLine) { setFont(ctx, 600, 30); if (ctx.measureText(plain(numLine)).width > CW) issue(c, 'num_line', 'too_long', '아래 숫자 줄이 한 줄을 넘어요.'); }
   if (variant === 'black') {
-    // 정보 커버: 위쪽 1/3 에 제목, 아래 끝에 숫자 한 줄
+    // 정보 커버: 위 가장자리 시리즈명·워드마크, 위쪽 1/3 에 제목, 아래 끝에 숫자 한 줄 (그대로)
+    setFont(ctx, 500, META); ctx.textBaseline = 'alphabetic'; ctx.fillStyle = soft; ctx.textAlign = 'left';
+    if (s(c.series)) ctx.fillText(s(c.series), PX, 74);
+    setFont(ctx, 800, 26); ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText(WORDMARK, W - PX, 74); ctx.textAlign = 'left';
+    const title = fitPara(ctx, c, 'title', c.title, { size: 100, min: 76, w: 800, maxW: CW, maxLines: 2, lhr: 1.2 });
+    const kick = s(c.kicker) ? fitPara(ctx, c, 'kicker', c.kicker, { size: 56, min: 44, w: 300, maxW: CW, maxLines: 2, lhr: 1.3 }) : null;
     let y = 380;
     if (kick) y = drawPara(ctx, kick, PX, y, 300, soft) + 22;
     drawPara(ctx, title, PX, y, 800, ink, { accent: COL.accent });
@@ -261,15 +261,32 @@ async function drawCoverCard(ctx, c, dry) {
     }
     return;
   }
+  // 사진·공고 커버 = 본계 캐러셀 커버와 같은 배치 (12-14 stella "텍스트 위치가 낮아 보여"):
+  //   아래 어두운 쪽에 위에서부터 [시리즈명(파랑) … 워드마크] → 윗줄 → 큰 제목 → 숫자 한 줄(부제)
+  //   맨 아래 COVER_FOOT px 는 비운다 (피드에서 조회수 표시가 제목을 가리지 않는 자리)
+  const COVER_FOOT = 190;
+  const accent = dark ? '#7CC8FF' : COL.accent;
+  const title = fitPara(ctx, c, 'title', c.title, { size: 112, min: 78, w: 800, maxW: CW, maxLines: 2, lhr: 1.18 });
+  const kick = s(c.kicker) ? fitPara(ctx, c, 'kicker', c.kicker, { size: 50, min: 40, w: 400, maxW: CW, maxLines: 2, lhr: 1.3 }) : null;
+  const sub = numLine ? layout(ctx, numLine, 34, 500, CW)[0] || [] : null;
+  const catH = 40, catGap = 30, kickGap = 16, subGap = 30;
+  const stackH = catH + catGap + (kick ? kick.h + kickGap : 0) + title.h + (sub ? subGap + 46 : 0);
   if (full && cs === 'band') {
-    const need = 110 + (numLine ? 78 : 0) + title.h + (kick ? kick.h + 18 : 0) + 84;
+    const need = COVER_FOOT + stackH + 84;
     bandTop = H - need; ctx.fillStyle = TINT[c.axis] || TINT.region; ctx.fillRect(0, bandTop, W, need);
   }
-  let y = H - 110;
-  if (numLine) { y -= 44; drawLine(ctx, layout(ctx, numLine, 30, 600, CW)[0] || [], PX, y, 44, 30, 600, soft, { accent: dark && !full ? '#7CC8FF' : COL.accent }); y -= 34; }
-  y -= title.h; drawPara(ctx, title, PX, y, 800, ink, { accent: dark && !full ? '#7CC8FF' : COL.accent });
-  if (kick) { y -= kick.h + 18; drawPara(ctx, kick, PX, y, 300, ink); }
-  if (variant === 'tint' && !c.photo && y < 300) issue(c, 'title', 'overflow', '커버 글이 너무 길어요.');
+  let y = H - COVER_FOOT - stackH;
+  // 카테고리 줄: 시리즈명 왼쪽(파랑), 워드마크 오른쪽
+  ctx.textBaseline = 'alphabetic';
+  setFont(ctx, 700, 30); ctx.fillStyle = dark ? '#5AB4F5' : COL.accent; ctx.textAlign = 'left';
+  if (s(c.series)) ctx.fillText(s(c.series), PX, y + 31);
+  setFont(ctx, 800, 28); ctx.fillStyle = ink; ctx.textAlign = 'right';
+  ctx.fillText(WORDMARK, W - PX, y + 31); ctx.textAlign = 'left';
+  y += catH + catGap;
+  if (kick) y = drawPara(ctx, kick, PX, y, 400, soft) + kickGap;
+  y = drawPara(ctx, title, PX, y, 800, ink, { accent });
+  if (sub) drawLine(ctx, sub, PX, y + subGap, 46, 34, 500, soft, { accent });
+  if (H - COVER_FOOT - stackH < 300) issue(c, 'title', 'overflow', '커버 글이 너무 길어요.');
 }
 
 // hook: 한 문장 크게. label 은 작은 머리말("결론부터", "누구에게")
