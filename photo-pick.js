@@ -74,8 +74,8 @@ async function cached(k, fn, ttl = 6 * 3600 * 1000) {
 const fromPixabay = (h) => ({ id: 'pixabay-' + h.id, alt: String(h.tags || ''), width: h.imageWidth, height: h.imageHeight, photo: fileUrl('pixabay-' + h.id), src: h.largeImageURL, thumb: h.webformatURL, photographer: h.user, page_url: h.pageURL });
 // 두 서비스의 결과를 같은 모양으로 맞춘다: { id, alt, width, height, photo, photographer, page_url }
 const PROVIDERS = [
-  { name: 'pixabay', env: 'PIXABAY_API_KEY', async search(q, key) {
-      const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=vertical&safesearch=true&min_width=1080&min_height=1350&per_page=100&lang=en`;
+  { name: 'pixabay', env: 'PIXABAY_API_KEY', async search(q, key, { orientation = 'vertical', perPage = 100 } = {}) {
+      const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=${orientation}&safesearch=true&min_width=1080&min_height=1350&per_page=${perPage}&lang=en`;
       const r = await fetch(url, { timeout: 10000 }); if (!r.ok) throw new Error('pixabay ' + r.status);
       const j = await r.json();
       return (j.hits || []).map(fromPixabay);
@@ -143,23 +143,72 @@ async function photoFile(id) {
 function localFile(src) { const m = FILE_RE.exec(String(src || '')); return m ? photoFile(m[1]) : null; }
 
 // 스튜디오 「무료 사진」: 후보 여러 장. 안전 기준은 pick 과 같다
+//   (2026-12-14) 정확도: 적은 낱말 그대로 찾고("new york" 을 붙이지 않는다), 가로 사진도 받고,
+//   태그에 검색 낱말이 다 붙은 사진을 먼저 보여 준다. 하나도 없으면 note 로 알려 준다. 한국어 낱말은 KO 로 바꾼다.
 const PAGE = 12;
+const KO = {
+  '차고': 'garage', '주차장': 'parking garage', '주차': 'parking', '집': 'house', '주택': 'house', '아파트': 'apartment building', '건물': 'building',
+  '화물': 'cargo', '컨테이너': 'shipping container', '트럭': 'truck', '택배': 'package delivery', '상자': 'boxes', '박스': 'boxes', '이사': 'moving boxes', '창고': 'warehouse',
+  '사무실': 'office', '책상': 'office desk', '서류': 'documents', '계약서': 'contract', '세금': 'tax', '돈': 'money', '은행': 'bank', '영수증': 'receipt', '카드': 'credit card',
+  '컴퓨터': 'laptop', '노트북': 'laptop', '휴대폰': 'smartphone', '전화': 'phone', '달력': 'calendar', '편지': 'mail', '우편함': 'mailbox', '열쇠': 'keys',
+  '지하철': 'subway', '공항': 'airport', '비행기': 'airplane', '버스': 'bus', '기차': 'train', '자동차': 'car', '차': 'car', '도로': 'road', '고속도로': 'highway',
+  '주유소': 'gas station', '신호등': 'traffic light', '횡단보도': 'crosswalk', '다리': 'bridge', '거리': 'street', '공원': 'park', '눈': 'snow', '비': 'rain',
+  '봄': 'spring', '여름': 'summer', '가을': 'autumn', '겨울': 'winter', '밤': 'night', '부엌': 'kitchen', '주방': 'kitchen', '방': 'room', '침실': 'bedroom', '거실': 'living room',
+  '세탁실': 'laundry room', '세탁기': 'washing machine', '커피': 'coffee', '식당': 'restaurant', '마트': 'grocery store', '슈퍼마켓': 'supermarket', '병원': 'hospital', '약국': 'pharmacy',
+  '학교': 'school', '도서관': 'library', '뉴욕': 'new york', '맨해튼': 'manhattan', '브루클린': 'brooklyn', '퀸즈': 'queens', '뉴저지': 'new jersey',
+};
+// 한국어가 섞이면 낱말마다 영어로 바꾼다. 모르는 낱말이 있으면 { unknown } 을 준다
+function toEnglish(q) {
+  const t = String(q || '').trim();
+  if (!/[가-힣]/.test(t)) return { q: t };
+  if (KO[t]) return { q: KO[t] };
+  const out = [], unknown = [];
+  for (const w of t.split(/\s+/)) {
+    if (!/[가-힣]/.test(w)) { out.push(w); continue; }
+    const hit = KO[w] || KO[w.replace(/(은|는|이|가|을|를|의|에|에서|사진)$/, '')];
+    if (hit) out.push(hit); else unknown.push(w);
+  }
+  return unknown.length ? { unknown } : { q: out.join(' ') };
+}
+const STOP = new Set(['a', 'an', 'the', 'of', 'in', 'on', 'at', 'for', 'with', 'and', 'to', 'photo', 'photos', 'picture']);
+const stem = (w) => (w.length > 3 && w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !STOP.has(w)).map(stem);
+// 태그에 검색 낱말이 몇 개 붙었나 → 'all' | 'some' | 'none'
+function matchOf(query, alt) {
+  const qw = [...new Set(words(query))]; if (!qw.length) return 'none';
+  const tw = new Set(words(alt));
+  const n = qw.filter((w) => tw.has(w)).length;
+  return n === qw.length ? 'all' : n ? 'some' : 'none';
+}
+const RANK = { all: 0, some: 1, none: 2 };
+// 맞는 정도 → 세로 사진 먼저 → Pixabay 순서
+function rankPhotos(query, list) {
+  return list.map((p, i) => ({ p, i, m: matchOf(query, p.alt), land: (p.width || 0) > (p.height || 0) }))
+    .sort((a, b) => RANK[a.m] - RANK[b.m] || a.land - b.land || a.i - b.i)
+    .map((x) => ({ ...x.p, match: x.m, landscape: x.land }));
+}
 async function search({ query, page = 1, allow_people = false } = {}) {
-  const bad = checkQuery(query); if (bad) return { ok: false, reason: bad };
+  const tr = toEnglish(query);
+  if (tr.unknown) return { ok: false, reason: `"${tr.unknown.join(' ')}"${tr.unknown.length > 1 ? '는' : '은(는)'} 아직 영어로 못 바꿔요. 영어로 적어 주세요 (예: garage, house, office desk).` };
+  const bad = checkQuery(tr.q); if (bad) return { ok: false, reason: bad };
   const key = process.env.PIXABAY_API_KEY; if (!key) return { ok: false, reason: 'PIXABAY_API_KEY 가 없어요.' };
-  const q = finalQuery(query);
+  const q = tr.q.toLowerCase();
   let photos;
-  try { photos = await cached('pixabay|' + q, () => PROVIDERS[0].search(q, key)); } catch (e) { return { ok: false, reason: `Pixabay 검색 실패(${safeErr(e)})` }; }
-  const okList = photos.filter((p) => !rejectReason(p, allow_people === true));
+  try { photos = await cached('pixabay-all|' + q, () => PROVIDERS[0].search(q, key, { orientation: 'all', perPage: 200 })); } catch (e) { return { ok: false, reason: `Pixabay 검색 실패(${safeErr(e)})` }; }
+  const okList = rankPhotos(q, photos.filter((p) => !rejectReason(p, allow_people === true)));
+  const exact = okList.filter((p) => p.match === 'all').length;
   const pg = Math.max(1, Math.min(20, Math.floor(Number(page) || 1)));
   const slice = okList.slice((pg - 1) * PAGE, pg * PAGE);
   const sharp = require('sharp');
   const out = await Promise.all(slice.map(async (p) => {
     let thumb = null;
     try { thumb = 'data:image/jpeg;base64,' + (await sharp(await download(p.thumb)).resize({ width: 300, height: 450, fit: 'inside' }).jpeg({ quality: 72 }).toBuffer()).toString('base64'); } catch (e) { thumb = null; }
-    return { id: p.id, alt: p.alt, width: p.width, height: p.height, photographer: p.photographer, page_url: p.page_url, thumb };
+    return { id: p.id, alt: p.alt, width: p.width, height: p.height, photographer: p.photographer, page_url: p.page_url, thumb, match: p.match, landscape: p.landscape };
   }));
-  return { ok: true, provider: 'pixabay', query: q, page: pg, more: okList.length > pg * PAGE, total: okList.length, skipped: photos.length - okList.length, photos: out.filter((p) => p.thumb) };
+  const note = !okList.length ? null
+    : !exact ? `"${q}" 태그가 붙은 사진이 없어서 비슷한 사진을 보여 줘요. 다른 낱말로도 찾아 보세요.`
+    : exact < okList.length && pg * PAGE > exact ? `"${q}" 태그가 붙은 사진은 ${exact}장이에요. 그 뒤는 비슷한 사진이에요.` : null;
+  return { ok: true, provider: 'pixabay', query: q, asked: String(query).trim(), page: pg, more: okList.length > pg * PAGE, total: okList.length, exact, skipped: photos.length - okList.length, note, photos: out.filter((p) => p.thumb) };
 }
 // 고른 사진 한 장: 스튜디오가 보관할 JPEG(긴 변 1600) + 렌더용 고정 주소
 async function get({ id } = {}) {
@@ -192,6 +241,9 @@ module.exports.rejectReason = rejectReason;
 module.exports.checkQuery = checkQuery;
 module.exports.finalQuery = finalQuery;
 module.exports.search = search;
+module.exports.matchOf = matchOf;
+module.exports.rankPhotos = rankPhotos;
+module.exports.toEnglish = toEnglish;
 module.exports.get = get;
 module.exports.localFile = localFile;
 module.exports.fileUrl = fileUrl;

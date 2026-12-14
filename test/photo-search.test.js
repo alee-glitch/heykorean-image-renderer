@@ -34,17 +34,37 @@ test('후보: 안전 기준을 통과한 사진만, 12장씩, 작은 미리보�
   assert.strictEqual(r.ok, true);
   assert.strictEqual(r.photos.length, 12);
   assert.ok(!r.photos.some((p) => ['pixabay-1', 'pixabay-3'].includes(p.id)), '사람·국기 사진은 빠진다');
-  assert.strictEqual(r.photos[0].id, 'pixabay-2');
+  assert.strictEqual(r.photos[0].id, 'pixabay-2', '태그에 office 가 붙은 사진이 먼저');
   assert.ok(r.photos[0].thumb.startsWith('data:image/jpeg;base64,'));
   assert.strictEqual(r.more, true);
   const r2 = await px.search({ query: 'office building', page: 2 });
   assert.strictEqual(r2.photos.length, 9);
   assert.strictEqual(r2.more, false);
 });
-test('검색어가 한글이면 영어로 적어 달라고 한다', async () => {
+test('한국어 낱말은 영어로 바꿔 찾고, 모르는 낱말이면 영어로 적어 달라고 한다', async () => {
   const r = await px.search({ query: '사무실' });
-  assert.strictEqual(r.ok, false);
-  assert.match(r.reason, /영어/);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.query, 'office');
+  const r2 = await px.search({ query: '고양이 사진' });
+  assert.strictEqual(r2.ok, false);
+  assert.match(r2.reason, /영어/);
+});
+test('적은 낱말 그대로 찾는다 ("new york" 을 붙이지 않음), 가로 사진도 받는다', async () => {
+  calls.length = 0;
+  await px.search({ query: 'garage' });
+  const u = new URL(calls.find((c) => c.includes('pixabay.com/api/') && c.includes('q=')));
+  assert.strictEqual(u.searchParams.get('q'), 'garage');
+  assert.strictEqual(u.searchParams.get('orientation'), 'all');
+});
+test('태그에 검색 낱말이 붙은 사진이 먼저, 없으면 알려 준다', async () => {
+  const r = await px.search({ query: 'desk' });
+  assert.strictEqual(r.photos[0].id, 'pixabay-2');
+  assert.strictEqual(r.photos[0].match, 'all');
+  assert.strictEqual(r.exact, 1);
+  assert.match(r.note, /1장/);
+  const r2 = await px.search({ query: 'garage' });
+  assert.strictEqual(r2.exact, 0);
+  assert.match(r2.note, /없어서/);
 });
 test('고른 사진: 보관용 JPEG + 만료되지 않는 우리 주소', async () => {
   const r = await px.get({ id: 'pixabay-2' });
