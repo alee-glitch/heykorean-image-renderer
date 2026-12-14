@@ -30,6 +30,21 @@ test('검색어 검사와 장소 붙이기', () => {
   assert.strictEqual(px.finalQuery('laptop on desk'), 'laptop on desk');
   assert.strictEqual(px.finalQuery('brooklyn street'), 'brooklyn street');
 });
+test('맞는 정도: 태그 낱말 기준, 복수형도 같은 낱말', () => {
+  assert.strictEqual(px.matchOf('garage', 'multi-storey parking garage, building'), 'all');
+  assert.strictEqual(px.matchOf('houses', 'house, home, architecture'), 'all');
+  assert.strictEqual(px.matchOf('garage door', 'garage, car'), 'some');
+  assert.strictEqual(px.matchOf('house', 'lighthouse, coast'), 'none');
+  const r = px.rankPhotos('garage', [ph('skyline, city'), ph('garage, car', 5000, 3000), ph('parking garage, concrete')]);
+  assert.deepStrictEqual(r.map((p) => p.alt), ['parking garage, concrete', 'garage, car', 'skyline, city'], '맞는 사진 먼저, 같으면 세로 먼저');
+  assert.strictEqual(r[1].landscape, true);
+});
+test('한국어 → 영어', () => {
+  assert.deepStrictEqual(px.toEnglish('차고'), { q: 'garage' });
+  assert.deepStrictEqual(px.toEnglish('뉴욕 집'), { q: 'new york house' });
+  assert.deepStrictEqual(px.toEnglish('garage'), { q: 'garage' });
+  assert.ok(px.toEnglish('고양이').unknown);
+});
 test('키가 없으면 photos/ 사진으로 대신한다', async () => {
   delete process.env.PEXELS_API_KEY; delete process.env.PIXABAY_API_KEY;
   const r = await px.pick({ query: 'office building' });
