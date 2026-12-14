@@ -25,7 +25,7 @@ const BLOCK = {
   conflict: /\b(military|soldier|army|war|weapon|gun|guns|rifle|police|cop|officer|riot|fire truck|ambulance|accident|crash|blood|injur\w*)\b/i,
   vice: /\b(beer|wine|alcohol|liquor|cocktail|drunk|bar counter|cigarette|cigar|smoking|smoke|vape|cannabis|marijuana|weed|casino|gambl\w*|bikini|lingerie|nude|naked|underwear|swimsuit)\b/i,
   // 미국 이야기에 다른 나라가 보이면 안 된다
-  foreign: /\b(china|chinese|japan|japanese|korea|korean|seoul|busan|tokyo|osaka|kyoto|beijing|shanghai|hong kong|taiwan|taipei|vietnam|thailand|bangkok|india|indian|mumbai|delhi|russia|moscow|ukraine|kyiv|israel|palestin\w*|gaza|iran|iraq|syria|turkey|istanbul|mexico|mexican|canada|canadian|toronto|vancouver|montreal|brazil|argentina|london|england|british|uk|paris|france|french|germany|german|berlin|italy|italian|rome|venice|milan|spain|spanish|madrid|barcelona|portugal|lisbon|amsterdam|netherlands|europe\w*|asia\w*|africa\w*|australia\w*|sydney|melbourne|dubai|singapore|lantern|lanterns|kanji|hanja|hangul|pagoda|torii)\b/i,
+  foreign: /\b(china|chinese|japan|japanese|korea|korean|seoul|busan|tokyo|osaka|kyoto|beijing|shanghai|hong kong|taiwan|taipei|vietnam|thailand|bangkok|india|indian|mumbai|delhi|russia|moscow|ukraine|kyiv|israel|palestin\w*|gaza|iran|iraq|syria|turkey|istanbul|mexico|mexican|canada|canadian|toronto|vancouver|montreal|brazil|argentina|london|england|british|uk|paris|france|french|germany|german|berlin|italy|italian|rome|venice|milan|spain|spanish|madrid|barcelona|portugal|lisbon|amsterdam|netherlands|europe\w*|asia\w*|africa\w*|australia\w*|sydney|melbourne|dubai|singapore|switzerland|swiss|alps|alpine|zermatt|valais|matterhorn|iceland\w*|belgium|belgian|austria\w*|vienna|salzburg|bavaria\w*|norway|norwegian|sweden|swedish|denmark|danish|finland|ireland|irish|scotland|scottish|wales|poland|polish|czech|prague|greece|greek|croatia|hungary|budapest|tuscany|provence|faroe|dutch|scandinavia\w*|nordic|lantern|lanterns|kanji|hanja|hangul|pagoda|torii)\b/i,
 };
 // 쿼리 자체에도 같은 단어가 있으면 검색하지 않는다
 function checkQuery(q) {
@@ -181,10 +181,12 @@ function matchOf(query, alt) {
   return n === qw.length ? 'all' : n ? 'some' : 'none';
 }
 const RANK = { all: 0, some: 1, none: 2 };
-// 맞는 정도 → 세로 사진 먼저 → Pixabay 순서
+// 미국 이야기라서, 태그에 미국 장소가 붙은 사진을 (맞는 정도가 같을 때) 앞으로
+const US = /\b(usa|america|american|united states|new york|nyc|manhattan|brooklyn|queens|bronx|new jersey|los angeles|california|chicago|texas|florida|boston|seattle|san francisco|washington|atlanta|minnesota|colorado|denver|michigan|ohio|pennsylvania|philadelphia|virginia|carolina|georgia|oregon|arizona|nevada|las vegas|hawaii|alaska|maine|vermont|massachusetts|connecticut|illinois|wisconsin|iowa|utah|montana|tennessee|kentucky|louisiana|new orleans|miami|houston|dallas|detroit|portland)\b/i;
+// 맞는 정도 → 미국 장소 태그 → 세로 사진 → Pixabay 순서
 function rankPhotos(query, list) {
-  return list.map((p, i) => ({ p, i, m: matchOf(query, p.alt), land: (p.width || 0) > (p.height || 0) }))
-    .sort((a, b) => RANK[a.m] - RANK[b.m] || a.land - b.land || a.i - b.i)
+  return list.map((p, i) => ({ p, i, m: matchOf(query, p.alt), us: US.test(String(p.alt || '')) ? 0 : 1, land: (p.width || 0) > (p.height || 0) }))
+    .sort((a, b) => RANK[a.m] - RANK[b.m] || a.us - b.us || a.land - b.land || a.i - b.i)
     .map((x) => ({ ...x.p, match: x.m, landscape: x.land }));
 }
 async function search({ query, page = 1, allow_people = false } = {}) {
