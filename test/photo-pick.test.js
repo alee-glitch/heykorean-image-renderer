@@ -39,6 +39,12 @@ test('맞는 정도: 태그 낱말 기준, 복수형도 같은 낱말', () => {
   assert.deepStrictEqual(r.map((p) => p.alt), ['parking garage, concrete', 'garage, car', 'skyline, city'], '맞는 사진 먼저, 같으면 세로 먼저');
   assert.strictEqual(r[1].landscape, true);
 });
+test('같은 맞는 정도면 미국 장소 태그가 먼저, 유럽 마을은 뺀다', () => {
+  const r = px.rankPhotos('house', [ph('house, meadow, flowers'), ph('house, porch, maine, usa', 5000, 3000)]);
+  assert.strictEqual(r[0].alt, 'house, porch, maine, usa');
+  assert.strictEqual(px.rejectReason(ph('mountain, village, houses, alps, zermatt, valais'), false), 'foreign');
+  assert.strictEqual(px.rejectReason(ph('cottage, iceland, rural, house'), false), 'foreign');
+});
 test('한국어 → 영어', () => {
   assert.deepStrictEqual(px.toEnglish('차고'), { q: 'garage' });
   assert.deepStrictEqual(px.toEnglish('뉴욕 집'), { q: 'new york house' });
