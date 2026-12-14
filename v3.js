@@ -39,8 +39,10 @@ async function loadPhoto(src) {
   let img = null;
   try {
     let buf;
-    const local = /^[a-z0-9-]{3,80}$/.test(src) && path.join(__dirname, 'photos', src + '.jpg');
-    if (local) { if (!fs.existsSync(local)) throw new Error('photos/ 에 없는 사진: ' + src); buf = fs.readFileSync(local); }
+    const kept = require('./photo-pick').localFile(src);   // 우리 고정 주소(/photos/file/pixabay-N.jpg): 번호로 새로 받는다
+    const local = !kept && /^[a-z0-9-]{3,80}$/.test(src) && path.join(__dirname, 'photos', src + '.jpg');
+    if (kept) buf = await kept;
+    else if (local) { if (!fs.existsSync(local)) throw new Error('photos/ 에 없는 사진: ' + src); buf = fs.readFileSync(local); }
     else if (src.startsWith('data:image/')) buf = Buffer.from(src.split(',')[1], 'base64');
     else if (/^https:\/\//i.test(src)) {
       const r = await fetch(src, { timeout: 10000, headers: { 'User-Agent': 'Mozilla/5.0' } });
